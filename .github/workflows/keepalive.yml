@@ -7,8 +7,17 @@ permissions:
   contents: read
 jobs:
   ping:
-    if: ${{ vars.CLOUD_HEALTH_URL != '' }}
+    if: ${{ vars.CLOUD_HEALTH_URL != '' || vars.MONITOR_HEALTH_URL != '' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Ping endpoint de salud en nube
-        run: curl -fsS --max-time 25 "${{ vars.CLOUD_HEALTH_URL }}"
+      - name: Ping endpoints de salud en nube
+        env:
+          APP_URL: ${{ vars.CLOUD_HEALTH_URL }}
+          MON_URL: ${{ vars.MONITOR_HEALTH_URL }}
+        run: |
+          if [ -n "${APP_URL:-}" ]; then
+            curl -fsS --max-time 25 "$APP_URL"
+          fi
+          if [ -n "${MON_URL:-}" ]; then
+            curl -fsS --max-time 25 "$MON_URL"
+          fi

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: negociar-monitor
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infra/monitoring-cloud/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: TARGET_HOST
+        value: "negociar-web.onrender.com"
+      - key: GRAFANA_ADMIN_USER
+        value: "admin"
+      - key: GRAFANA_ADMIN_PASSWORD
+        value: "Negociar#Grafana2026!"
