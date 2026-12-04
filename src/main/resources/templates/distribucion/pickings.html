@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Órdenes de Picking - NEGOCIAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+    <div class="d-flex" style="min-height: 100vh;">
+        <div th:replace="~{layout/sidebar :: sidebar('picking')}"></div>
+
+        <div class="flex-grow-1 d-flex flex-column" style="min-width: 0;">
+            <div th:replace="~{layout/header :: header('Órdenes de Picking', 'Recolección física en estanterías y preparación de despachos')}"></div>
+
+            <main class="container-fluid p-4">
+                <div th:replace="~{layout/alertas :: alertas}"></div>
+                <div th:replace="~{layout/subnav :: distribucion('pickings')}"></div>
+
+                <div class="card" id="ordenes-picking">
+                    <div class="card-header">
+                        <h2 class="card-title" th:text="${esAdmin ? 'Órdenes de picking' : 'Mis órdenes de picking'}">Pickings</h2>
+                        <a th:if="${esAdmin}" th:href="@{/solicitudes}" class="btn btn-secondary btn-sm">
+                            <i class="bi bi-box-arrow-up-right"></i>
+                            <span>Ir a solicitudes</span>
+                        </a>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Código picking</th>
+                                        <th>Solicitud asociada</th>
+                                        <th>Responsable</th>
+                                        <th>Fecha inicio</th>
+                                        <th>Confirmación</th>
+                                        <th>Estado</th>
+                                        <th class="col-actions">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="pk : ${pickings}">
+                                        <td>
+                                            <span class="cell-primary" th:text="${pk.codigoPicking}">PCK-001</span>
+                                        </td>
+                                        <td>
+                                            <span class="cell-primary" th:text="${pk.solicitud != null ? pk.solicitud.codigoSolicitud : '-'}">SOL-001</span>
+                                            <div class="cell-secondary" th:text="${pk.solicitud != null ? 'Destino: ' + pk.solicitud.destino : ''}">Destino</div>
+                                        </td>
+                                        <td class="cell-secondary" th:text="${pk.responsable != null ? pk.responsable : '-'}">Responsable</td>
+                                        <td class="cell-secondary" th:text="${#temporals.format(pk.fechaInicio, 'dd/MM/yyyy, HH:mm')}">01/01/2026</td>
+                                        <td class="cell-secondary" th:text="${pk.fechaConfirmacion != null ? #temporals.format(pk.fechaConfirmacion, 'dd/MM/yyyy, HH:mm') : '-'}">-</td>
+                                        <td>
+                                            <span class="badge"
+                                                  th:classappend="${pk.estado.name() == 'PENDIENTE' ? 'badge-warning' : ((pk.estado.name() == 'ACEPTADO' or pk.estado.name() == 'EN_PROCESO') ? 'badge-info' : (pk.estado.name() == 'CONFIRMADO' ? 'badge-success' : 'badge-danger'))}"
+                                                  th:text="${pk.estado}">ESTADO</span>
+                                        </td>
+                                        <td class="col-actions">
+                                            <a th:href="@{/pickings/{id}(id=${pk.idPicking})}" class="btn btn-secondary btn-sm" title="Gestionar recogida">
+                                                <span th:text="${pk.estado.name() == 'PENDIENTE' and esAlmacenero ? 'Aceptar' : 'Gestionar'}">Gestionar</span>
+                                            </a>
+                                            <button th:if="${esAdmin and pk.estado.name() != 'CONFIRMADO' and pk.estado.name() != 'CANCELADO'}"
+                                                    class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                                                    th:data-bs-target="'#modalAsignar-' + ${pk.idPicking}" type="button">Asignar</button>
+                                            <div class="modal fade text-start" th:if="${esAdmin}"
+                                                 th:id="'modalAsignar-' + ${pk.idPicking}" tabindex="-1" aria-hidden="true">
+                                                <div class="modal-dialog">
+                                                    <div class="modal-content">
+                                                        <form th:action="@{/pickings/{id}/asignar(id=${pk.idPicking})}" method="post">
+                                                            <div class="modal-header">
+                                                                <h5 class="modal-title">Asignar picking</h5>
+                                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                            </div>
+                                                            <div class="modal-body">
+                                                                <label class="form-label">Almacenero responsable</label>
+                                                                <select class="form-select" name="correoOperador" required>
+                                                                    <option value="">Seleccionar almacenero</option>
+                                                                    <option th:each="op : ${operadores}" th:value="${op.correo}"
+                                                                            th:selected="${pk.responsable != null and pk.responsable.equalsIgnoreCase(op.correo)}"
+                                                                            th:text="${op.nombres + ' ' + op.apellidos + ' (' + op.correo + ')'}">Operador</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="modal-footer">
+                                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                                <button type="submit" class="btn btn-primary">Guardar asignación</button>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${#lists.isEmpty(pickings)}">
+                                        <td colspan="7" class="text-center py-4 text-muted"
+                                            th:text="${esAdmin ? 'No hay órdenes de picking pendientes o en proceso.' : 'No tienes órdenes de picking pendientes o en proceso.'}">
+                                            No hay órdenes de picking.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-4" id="despachos">
+                    <div class="card-header">
+                        <h2 class="card-title">Despachos pendientes</h2>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Código picking</th>
+                                        <th>Solicitud asociada</th>
+                                        <th>Responsable</th>
+                                        <th>Fecha de inicio</th>
+                                        <th>Estado</th>
+                                        <th class="col-actions">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="pk : ${despachosPendientes}">
+                                        <td><span class="cell-primary" th:text="${pk.codigoPicking}">PCK-001</span></td>
+                                        <td>
+                                            <span class="cell-primary" th:text="${pk.solicitud.codigoSolicitud}">SOL-001</span>
+                                            <div class="cell-secondary" th:text="${'Destino: ' + pk.solicitud.destino}">Destino</div>
+                                        </td>
+                                        <td class="cell-secondary" th:text="${pk.responsable != null ? pk.responsable : '-'}">Responsable</td>
+                                        <td class="cell-secondary" th:text="${#temporals.format(pk.fechaInicio, 'dd/MM/yyyy, HH:mm')}">01/01/2026</td>
+                                        <td><span class="badge badge-info">LISTO PARA DESPACHO</span></td>
+                                        <td class="col-actions">
+                                            <a th:href="@{/pickings/{id}(id=${pk.idPicking})}" class="btn btn-success btn-sm">
+                                                <span th:text="${esAlmacenero ? 'Despachar' : 'Ver despacho'}">Despachar</span>
+                                            </a>
+                                            <button th:if="${esAdmin}"
+                                                    class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                                                    th:data-bs-target="'#modalAsignarDespacho-' + ${pk.idPicking}" type="button">Asignar</button>
+                                            <div class="modal fade text-start" th:if="${esAdmin}"
+                                                 th:id="'modalAsignarDespacho-' + ${pk.idPicking}" tabindex="-1" aria-hidden="true">
+                                                <div class="modal-dialog">
+                                                    <div class="modal-content">
+                                                        <form th:action="@{/pickings/{id}/asignar(id=${pk.idPicking})}" method="post">
+                                                            <div class="modal-header">
+                                                                <h5 class="modal-title">Asignar despacho</h5>
+                                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                            </div>
+                                                            <div class="modal-body">
+                                                                <label class="form-label">Almacenero responsable</label>
+                                                                <select class="form-select" name="correoOperador" required>
+                                                                    <option value="">Seleccionar almacenero</option>
+                                                                    <option th:each="op : ${operadores}" th:value="${op.correo}"
+                                                                            th:selected="${pk.responsable != null and pk.responsable.equalsIgnoreCase(op.correo)}"
+                                                                            th:text="${op.nombres + ' ' + op.apellidos + ' (' + op.correo + ')'}">Operador</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="modal-footer">
+                                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                                <button type="submit" class="btn btn-primary">Guardar asignación</button>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${#lists.isEmpty(despachosPendientes)}">
+                                        <td colspan="6" class="text-center py-4 text-muted">
+                                            No hay pickings completados pendientes de despacho.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h2 class="card-title">Despachos completados</h2>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Código picking</th>
+                                        <th>Solicitud / destino</th>
+                                        <th>Responsable</th>
+                                        <th>Camión</th>
+                                        <th>Peso</th>
+                                        <th>Fecha de despacho</th>
+                                        <th>Estado</th>
+                                        <th class="col-actions">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="pk : ${despachosRealizados}">
+                                        <td><span class="cell-primary" th:text="${pk.codigoPicking}">PCK-001</span></td>
+                                        <td>
+                                            <span class="cell-primary" th:text="${pk.solicitud.codigoSolicitud}">SOL-001</span>
+                                            <div class="cell-secondary" th:text="${'Dirección: ' + (pk.direccionDespacho != null ? pk.direccionDespacho : pk.solicitud.destino)}">Dirección</div>
+                                        </td>
+                                        <td class="cell-secondary" th:text="${pk.responsable != null ? pk.responsable : '-'}">Responsable</td>
+                                        <td class="cell-secondary" th:text="${pk.camion != null ? pk.camion.placa : '-'}">Camión</td>
+                                        <td class="cell-secondary" th:text="${pk.pesoTotalKg != null ? pk.pesoTotalKg + ' kg' : '-'}">Peso</td>
+                                        <td class="cell-secondary" th:text="${pk.fechaConfirmacion != null ? #temporals.format(pk.fechaConfirmacion, 'dd/MM/yyyy, HH:mm') : '-'}">-</td>
+                                        <td>
+                                            <span class="badge"
+                                                  th:classappend="${pk.estado.name() == 'DESPACHADO_PARCIAL' ? 'badge-warning' : 'badge-success'}"
+                                                  th:text="${pk.estado.name() == 'DESPACHADO_PARCIAL' ? 'DESPACHADO PARCIAL' : 'DESPACHADO'}">DESPACHADO</span>
+                                        </td>
+                                        <td class="col-actions">
+                                            <a th:href="@{/pickings/{id}(id=${pk.idPicking})}" class="btn btn-secondary btn-sm">Ver detalle</a>
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${#lists.isEmpty(despachosRealizados)}">
+                                        <td colspan="8" class="text-center py-4 text-muted">
+                                            Aún no hay despachos completados.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

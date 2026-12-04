@@ -1,0 +1,61 @@
+# Operación y despliegue de NEGOCIAR
+
+Java 21 y Spring Boot 4.1.1 con MVC, Thymeleaf, Spring Security, JPA y PostgreSQL. La configuración normal usa PostgreSQL persistente, migraciones Flyway y validación del esquema. H2 se reserva a las pruebas automatizadas.
+
+## Arranque
+
+Define `DB_URL` (URL JDBC PostgreSQL), `DB_USERNAME`, `DB_PASSWORD` y un `JWT_SECRET` privado aleatorio de al menos 32 bytes. En una base vacía, define también `INITIAL_ADMIN_PASSWORD` e `INITIAL_OPERATOR_PASSWORD`: mínimo 12 caracteres, complejidad y máximo 72 bytes UTF-8. No hay claves predeterminadas. El puerto usa `PORT` o 8080.
+
+Ejecuta `./mvnw verify` en Linux o `.\mvnw.cmd verify` en Windows y después `java -jar target/negociar-0.0.1-SNAPSHOT.jar`.
+
+Flyway crea `inventario` y aplica V1 a V4. El primer arranque crea roles y las cuentas `admin@negociar.com` y `almacen@negociar.com` con las claves de entorno. Los catálogos de demostración solo se cargan al activar `app.seed.demo-data=true` sobre una base nueva de prueba.
+
+## Permisos
+
+| Rol | Operaciones |
+| --- | --- |
+| ADMIN | Catálogos, inventario, recepción/salida, solicitudes, asignación y liberación de picking, ajustes, cuentas, auditoría y reportes; API inventario/distribución con JWT |
+| ALMACENERO | Pickings asignados: consulta, aceptación, recogida, cierre y despacho con camión activo y capacidad suficiente |
+| USUARIO | Inicio y cierre de sesión |
+
+Las altas de cuentas requieren ADMIN. Los formularios web exigen CSRF. `/api/auth/login` emite JWT y `/api/auth/me` devuelve el perfil del propio usuario autenticado.
+
+## Reglas de operación
+
+Las entradas/salidas requieren referencia de hasta 100 caracteres. Repetir tipo, actor y referencia con los mismos datos devuelve el movimiento existente. Reutilizar la referencia con datos diferentes se rechaza. Los documentos históricos sin clave de idempotencia se conservan, sin tratarlos como peticiones nuevas.
+
+Fecha operativa: `America/Lima`. Los lotes que vencen hoy o antes quedan excluidos de recepción, FEFO, reserva y despacho. El código de lote admite 80 caracteres. La recepción exige proveedor y asociación producto-proveedor activos. La presentación no puede cambiar con cualquier lote histórico, incluso inactivo. Disponible = físico − reservado.
+
+Un ADMIN solicita el ajuste sin modificar stock y otro ADMIN lo aprueba desde su sesión. Se conserva el saldo físico y reservado del conteo y se rechaza la aprobación si cambió. La aprobación se aplica una sola vez bajo transacción.
+
+Una ubicación con saldo físico o reservas activas no puede desactivarse. La desactivación se coordina con los movimientos en curso: si una recepción ya comenzó, debe terminar antes de evaluar la baja. Las entradas, las reservas nuevas y los ajustes que aumentan stock requieren una ubicación activa. Liberar compromisos o reducir saldos históricos conserva las validaciones de físico y reservado.
+
+## Instalación existente
+
+Respalda la base y verifica en una copia que el esquema existente coincide con V1 antes de establecer explícitamente una línea base Flyway en versión 1. Después aplica V2 a V4. `baseline-on-migrate` está desactivado para evitar aceptar un esquema desconocido. V1 no debe ejecutarse sobre tablas operativas existentes.
+
+`db/manual` conserva scripts incrementales de referencia. Para una instalación nueva usa únicamente `db/migration`; no combines ambos recorridos sobre la misma base.
+
+## Publicación, observabilidad, HA y verificación
+
+### Docker Compose con Alta Disponibilidad y Monitoreo
+
+`docker-compose.yml` orquesta la topología completa en red privada `negociar_net`:
+- `postgres`: PostgreSQL 17 con volumen persistente `pgdata` y healthcheck `pg_isready`.
+- `app1` y `app2`: dos réplicas de la aplicación construida con `Dockerfile` multi-stage no-root (`USER 10001:10001`) y `HEALTHCHECK` sobre `/actuator/health`.
+- `nginx`: balanceador inverso en el puerto `8080` (`infra/nginx/nginx.conf`) con `ip_hash` para afinidad de sesión web, failover automático y bloqueo externo de `/actuator/prometheus`.
+- `prometheus`: recolección cada 15s de `/actuator/prometheus` de ambas réplicas y reglas `MON01–MON07` (`infra/monitoring/alert_rules.yml`).
+- `grafana`: datasource Prometheus y dashboard aprovisionado automáticamente (`infra/monitoring/grafana/dashboards/negociar-overview.json`) en el puerto `3000`.
+
+### Logging estructurado y trazabilidad
+
+Spring Boot 4 emite logs estructurados JSON formato ECS en consola y en `logs/negociar.log` (configurado con `logging.structured.format.*=ecs`), correlacionados con `RequestCorrelationFilter` mediante `X-Request-Id` y campos MDC (`requestId`, `traceId`). `NegociarMetrics` registra contadores Micrometer para logins JWT (`negociar.auth.login.total`), movimientos confirmados (`negociar.movimientos.total`), ajustes (`negociar.ajustes.total`) y pickings despachados (`negociar.pickings.despachados.total`).
+
+### Respaldos 3-2-1 y prueba de recuperación DRP
+
+- Respaldo automatizado (`scripts/backup-321.sh` / `scripts/backup-321.ps1`): ejecuta `pg_dump -Fc`, genera `.sha256`, replica a almacenamiento local + secundario/offsite (y S3 opcional vía `BACKUP_OFFSITE_S3_URI`) y aplica rotación de 7 días.
+- Verificación DRP (`scripts/restore-verify.sh` / `scripts/restore-verify.ps1`): valida `.sha256`, restaura en una base aislada `negociar_restore_test`, verifica conteos e invariantes de stock y mide el RTO real en segundos.
+
+### CI/CD y alcance de las pruebas
+
+`.github/workflows/verify.yml` ejecuta pruebas automatizadas sobre H2 y PostgreSQL 17 desde base vacía (Flyway V1–V4), validación de `docker compose config -q`, detección de secretos (Gitleaks), revisión de dependencias en PR y el job `docker-cd` que construye y publica la imagen en `ghcr.io` al hacer `push` en `main` (más webhook opcional `RENDER_DEPLOY_HOOK_URL`). La suite automatizada verifica seguridad, observabilidad, inventario, distribución, CSV, ajustes e idempotencia sobre datos sintéticos; la validación de contenedores en ejecución y métricas de producción requiere levantar el stack Docker/PostgreSQL en un host con Docker Engine.

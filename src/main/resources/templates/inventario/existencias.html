@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Existencias de Inventario - NEGOCIAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+    <div class="d-flex" style="min-height: 100vh;">
+        <div th:replace="~{layout/sidebar :: sidebar('inventario')}"></div>
+
+        <div class="flex-grow-1 d-flex flex-column" style="min-width: 0;">
+            <div th:replace="~{layout/header :: header('Existencias y Stock', 'Balance en tiempo real de stock físico, reservado y disponible por ubicación')}"></div>
+
+            <main class="container-fluid p-4">
+                <div th:replace="~{layout/alertas :: alertas}"></div>
+                <div th:replace="~{layout/subnav :: inventario('existencias')}"></div>
+
+                <!-- Tabla de Existencias con Filtro Integrado en Cabecera (Sin tarjetas flotantes de una fila) -->
+                <div class="card">
+                    <div class="card-header flex-wrap gap-3 py-3">
+                        <div>
+                            <h2 class="card-title">Stock en almacén por lote y ubicación</h2>
+                            <div class="cell-secondary">Existencias físicas, reservadas y disponibles en tiempo real</div>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                            <select class="form-select form-select-sm" style="width: auto; min-width: 220px;"
+                                    onchange="if(this.value) { window.location.href='/inventario/producto/' + this.value; } else { window.location.href='/inventario'; }">
+                                <option value="">-- Todos los productos --</option>
+                                <option th:each="p : ${productos}"
+                                        th:value="${p.idProducto}"
+                                        th:text="${p.codigo + ' - ' + p.nombre}"
+                                        th:selected="${idProductoSeleccionado != null and idProductoSeleccionado == p.idProducto}">
+                                    Producto
+                                </option>
+                            </select>
+                            <a th:href="@{/inventario}" class="btn btn-secondary btn-sm" title="Restablecer filtro">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </a>
+                            <a th:href="@{/reportes/existencias/csv}" class="btn btn-secondary btn-sm" title="Exportar CSV">
+                                <i class="bi bi-file-earmark-arrow-down"></i>
+                                <span>Exportar CSV</span>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Lote / Vencimiento</th>
+                                        <th>Ubicación</th>
+                                        <th class="num">Stock físico</th>
+                                        <th class="num">Stock reservado</th>
+                                        <th class="num">Stock disponible</th>
+                                        <th class="text-end">Última actualización</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="e : ${existencias}">
+                                        <td>
+                                            <div class="cell-primary" th:text="${e.producto.nombre}">Producto</div>
+                                            <div class="cell-secondary" th:text="${e.producto.codigo + ' (' + e.producto.unidadPresentacion + ')'}">COD</div>
+                                        </td>
+                                        <td>
+                                            <div class="cell-primary" th:text="${e.lote.codigoLote}">LOTE-001</div>
+                                            <div class="cell-secondary" th:text="${e.lote.fechaVencimiento != null ? 'Vto: ' + #temporals.format(e.lote.fechaVencimiento, 'dd/MM/yyyy') : 'Sin vencimiento'}">Vto</div>
+                                        </td>
+                                        <td>
+                                            <span class="cell-secondary" th:text="${e.ubicacion.codigo + ' - ' + e.ubicacion.nombre}">UBI</span>
+                                        </td>
+                                        <td class="num" th:text="${e.stockFisico}">0</td>
+                                        <td class="num">
+                                            <span th:if="${e.stockReservado gt 0}" class="badge badge-warning" th:text="${e.stockReservado}">0</span>
+                                            <span th:unless="${e.stockReservado gt 0}" class="num" th:text="${e.stockReservado}">0</span>
+                                        </td>
+                                        <td class="num">
+                                            <span class="badge badge-success" th:text="${e.stockFisico - e.stockReservado}">0</span>
+                                        </td>
+                                        <td class="text-end cell-secondary" th:text="${e.fechaActualizacion != null ? #temporals.format(e.fechaActualizacion, 'dd/MM/yyyy, HH:mm') : '-'}">
+                                            -
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${#lists.isEmpty(existencias)}">
+                                        <td colspan="7" class="text-center py-4 text-muted">
+                                            No se registran existencias físicas en el inventario.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <nav class="d-flex justify-content-between align-items-center p-3" aria-label="Páginas de inventario">
+                                <span th:text="${'Total: ' + pagina.totalElements + ' existencias'}"></span>
+                                <div class="d-flex gap-2">
+                                    <a th:if="${pagina.hasPrevious()}" class="btn btn-secondary btn-sm"
+                                       th:href="@{${rutaPagina}(page=${pagina.number - 1},size=${pagina.size})}">Anterior</a>
+                                    <span th:text="${'Página ' + (pagina.number + 1) + ' de ' + (pagina.totalPages == 0 ? 1 : pagina.totalPages)}"></span>
+                                    <a th:if="${pagina.hasNext()}" class="btn btn-secondary btn-sm"
+                                       th:href="@{${rutaPagina}(page=${pagina.number + 1},size=${pagina.size})}">Siguiente</a>
+                                </div>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

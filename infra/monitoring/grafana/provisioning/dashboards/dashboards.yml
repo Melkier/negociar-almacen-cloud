@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: NEGOCIAR Dashboards
+    orgId: 1
+    folder: NEGOCIAR
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

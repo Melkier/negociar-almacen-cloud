@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  - job_name: negociar-app
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - app1:8080
+          - app2:8080
+        labels:
+          service: negociar-almacen

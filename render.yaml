@@ -1,0 +1,34 @@
+databases:
+  - name: negociar-db
+    plan: free
+    databaseName: negociar_almacen
+    user: negociar
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: negociar-web
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: negociar-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: INITIAL_ADMIN_PASSWORD
+        value: "Admin#Negociar2026!"
+      - key: INITIAL_OPERATOR_PASSWORD
+        value: "Operador#Neg2026!"
+      - key: APP_SEED_DEMO_DATA
+        value: "true"
+      - key: INSTANCE_NAME
+        value: "negociar-cloud"
+      - key: JVM_MAX_RAM_PERCENTAGE
+        value: "55.0"
+      - key: DB_POOL_MAX
+        value: "5"

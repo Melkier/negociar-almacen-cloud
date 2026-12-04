@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <aside th:fragment="sidebar(activeMenu)" class="sidebar flex-shrink-0">
+        <!-- Logo / Brand Mark -->
+        <a th:href="${session.usuarioLogueado.rol.nombre == 'ALMACENERO' ? '/pickings' : '/inicio'}" class="sidebar-brand">
+            <div class="brand-icon">
+                <i class="bi bi-box-seam"></i>
+            </div>
+            <span class="brand-text">NEGOCIAR</span>
+        </a>
+
+        <!-- Menú Plano KISS (Tipografía e íconos más pequeños) -->
+        <nav class="sidebar-nav flex-grow-1" aria-label="Navegación principal">
+            <a th:if="${session.usuarioLogueado.rol.nombre != 'ALMACENERO'}"
+               th:href="@{/inicio}" class="nav-link"
+               th:classappend="${activeMenu == 'inicio'} ? 'active' : ''">
+                <i class="bi bi-speedometer2"></i>
+                <span th:text="${session.usuarioLogueado.rol.nombre == 'USUARIO' ? 'Dashboard' : 'Inicio'}">Dashboard</span>
+            </a>
+
+            <a th:if="${session.usuarioLogueado.rol.nombre == 'ADMIN'}"
+               th:href="@{/categorias}" class="nav-link"
+               th:classappend="${activeMenu == 'catalogo'} ? 'active' : ''">
+                <i class="bi bi-tags"></i>
+                <span>Catálogo</span>
+            </a>
+
+            <a th:if="${session.usuarioLogueado.rol.nombre == 'ADMIN'}"
+               th:href="@{/inventario}" class="nav-link"
+               th:classappend="${activeMenu == 'inventario'} ? 'active' : ''">
+                <i class="bi bi-layers"></i>
+                <span>Inventario</span>
+            </a>
+
+            <a th:if="${session.usuarioLogueado.rol.nombre == 'ADMIN'}"
+               th:href="@{/movimientos}" class="nav-link"
+               th:classappend="${activeMenu == 'operaciones'} ? 'active' : ''">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Operaciones</span>
+            </a>
+
+            <a th:if="${session.usuarioLogueado.rol.nombre == 'ADMIN'}"
+               th:href="@{/solicitudes}" class="nav-link"
+               th:classappend="${activeMenu == 'distribucion'} ? 'active' : ''">
+                <i class="bi bi-truck"></i>
+                <span>Distribución</span>
+            </a>
+
+            <a th:if="${session.usuarioLogueado.rol.nombre == 'ADMIN' or session.usuarioLogueado.rol.nombre == 'ALMACENERO'}"
+               th:href="@{/pickings}" class="nav-link"
+               th:classappend="${activeMenu == 'picking'} ? 'active' : ''">
+                <i class="bi bi-cart-check"></i>
+                <span th:text="${session.usuarioLogueado.rol.nombre == 'ALMACENERO' ? 'Mis pickings y despachos' : 'Órdenes de picking'}">Pickings</span>
+            </a>
+
+            <a th:if="${session.usuarioLogueado.rol.nombre == 'ADMIN'}"
+               th:href="@{/reportes}" class="nav-link"
+               th:classappend="${activeMenu == 'reportes'} ? 'active' : ''">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Reportes</span>
+            </a>
+
+            <a th:if="${session.usuarioLogueado.rol.nombre == 'ADMIN'}"
+               th:href="@{/usuarios}" class="nav-link"
+               th:classappend="${activeMenu == 'administracion'} ? 'active' : ''">
+                <i class="bi bi-shield-lock"></i>
+                <span>Administración</span>
+            </a>
+        </nav>
+    </aside>
+</body>
+</html>

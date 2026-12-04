@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camiones - NEGOCIAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="d-flex" style="min-height: 100vh;">
+    <div th:replace="~{layout/sidebar :: sidebar('catalogo')}"></div>
+    <div class="flex-grow-1 d-flex flex-column">
+        <div th:replace="~{layout/header :: header('Camiones', 'Unidades disponibles para despachos')}"></div>
+        <main class="container-fluid p-4">
+            <div th:replace="~{layout/alertas :: alertas}"></div>
+            <div th:replace="~{layout/subnav :: catalogo('camiones')}"></div>
+
+            <div class="card mb-4">
+                <div class="card-header"><h2 class="card-title">Registrar camión</h2></div>
+                <div class="card-body">
+                    <form th:action="@{/camiones/guardar}" th:object="${camion}" method="post">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label">Código *</label>
+                                <input class="form-control" th:field="*{codigo}" maxlength="30" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Placa *</label>
+                                <input class="form-control" th:field="*{placa}" maxlength="20" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Marca / modelo</label>
+                                <input class="form-control" th:field="*{descripcion}" maxlength="150">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Capacidad (kg) *</label>
+                                <input class="form-control" type="number" th:field="*{capacidadCargaKg}"
+                                       min="0.001" step="0.001" required>
+                            </div>
+                            <div class="col-md-1 d-flex align-items-end">
+                                <button class="btn btn-primary w-100" type="submit" aria-label="Registrar camión">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h2 class="card-title">Camiones registrados</h2></div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead><tr><th>Código</th><th>Placa</th><th>Descripción</th><th>Capacidad (kg)</th><th>Estado</th><th>Acción</th></tr></thead>
+                            <tbody>
+                            <tr th:each="c : ${camiones}">
+                                <td th:text="${c.codigo}">CAM-01</td>
+                                <td th:text="${c.placa}">ABC-123</td>
+                                <td th:text="${c.descripcion ?: '-'}">Camión</td>
+                                <td th:text="${c.capacidadCargaKg}">1000</td>
+                                <td th:text="${c.estado ? 'Activo' : 'Inactivo'}">Activo</td>
+                                <td>
+                                    <form th:action="@{/camiones/cambiar-estado/{id}(id=${c.idCamion})}" method="post">
+                                        <input type="hidden" name="estado" th:value="${!c.estado}">
+                                        <button class="btn btn-sm btn-outline-secondary" type="submit"
+                                                th:text="${c.estado ? 'Desactivar' : 'Activar'}">Cambiar estado</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(camiones)}">
+                                <td colspan="6" class="text-center text-muted py-4">Aún no hay camiones registrados.</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+</body>
+</html>

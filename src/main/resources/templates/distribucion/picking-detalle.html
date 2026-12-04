@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operación de Picking - NEGOCIAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <style>body { font-family: system-ui, -apple-system, sans-serif; background-color: #f8fafc; }</style>
+</head>
+<body>
+    <div class="d-flex" style="min-height: 100vh;">
+        <div th:replace="~{layout/sidebar :: sidebar('picking')}"></div>
+
+        <div class="flex-grow-1 d-flex flex-column">
+            <div th:replace="~{layout/header :: header('Operación de Picking', 'Terminal de recolección en estanterías y preparación de despacho')}"></div>
+
+            <main class="container-fluid p-4">
+                <div th:replace="~{layout/alertas :: alertas}"></div>
+                <div th:replace="~{layout/subnav :: distribucion('pickings')}"></div>
+
+                <!-- Cabecera de Picking -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center gap-2">
+                            <a th:href="@{/pickings}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
+                            <h6 class="mb-0 fw-bold">Picking #<span th:text="${picking.idPicking}">1</span> &mdash; Solicitud <span th:text="${picking.solicitud.codigoSolicitud}">SOL</span></h6>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge fs-6"
+                                  th:classappend="${picking.estado.name() == 'PENDIENTE' ? 'bg-warning text-dark' : ((picking.estado.name() == 'ACEPTADO' or picking.estado.name() == 'EN_PROCESO') ? 'bg-info text-dark' : (picking.estado.name() == 'COMPLETADO' ? 'bg-primary' : (picking.estado.name() == 'CONFIRMADO' ? 'bg-success' : 'bg-secondary')))}"
+                                  th:text="${picking.estado}">ESTADO</span>
+
+                            <!-- Botones de Acción Global -->
+                            <form th:if="${!esAlmacenero and picking.estado.name() != 'CONFIRMADO' and picking.estado.name() != 'CANCELADO'}"
+                                  th:action="@{/pickings/{id}/liberar(id=${picking.idPicking})}" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Liberar reservas" onclick="return confirm('¿Seguro de liberar las reservas asociadas a esta orden?');">
+                                    <i class="bi bi-x-octagon me-1"></i> Liberar Reservas
+                                </button>
+                            </form>
+
+                            <form th:if="${esAlmacenero and picking.estado.name() == 'PENDIENTE'}"
+                                  th:action="@{/pickings/{id}/aceptar(id=${picking.idPicking})}" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-primary fw-bold">
+                                    <i class="bi bi-hand-thumbs-up me-1"></i> Aceptar Picking
+                                </button>
+                            </form>
+
+                            <form th:if="${esAlmacenero and picking.estado.name() == 'EN_PROCESO'}"
+                                  th:action="@{/pickings/{id}/completar(id=${picking.idPicking})}" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-primary fw-bold"
+                                        onclick="return confirm('¿Marcar el picking como completado? Pasará a la cola de despachos.');">
+                                    <i class="bi bi-check2-all me-1"></i> Completar Picking
+                                </button>
+                            </form>
+
+                            <button th:if="${esAlmacenero and picking.estado.name() == 'COMPLETADO'}"
+                                    type="button" class="btn btn-sm btn-success fw-bold"
+                                    data-bs-toggle="modal" data-bs-target="#modalConfirmarDespacho">
+                                    <i class="bi bi-check-circle me-1"></i> Confirmar Despacho
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="small text-muted text-uppercase fw-semibold">Operador Picking</label>
+                                <div class="fw-bold" th:text="${picking.responsable}">Responsable</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small text-muted text-uppercase fw-semibold">Destino Solicitud</label>
+                                <div class="fw-bold" th:text="${picking.solicitud.destino}">Destino</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small text-muted text-uppercase fw-semibold">Fecha Inicio</label>
+                                <div class="fw-bold" th:text="${#temporals.format(picking.fechaInicio, 'dd/MM/yyyy HH:mm')}">01/01/2026</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small text-muted text-uppercase fw-semibold">Fecha Despacho</label>
+                                <div class="fw-bold" th:text="${picking.fechaConfirmacion != null ? #temporals.format(picking.fechaConfirmacion, 'dd/MM/yyyy HH:mm') : 'Pendiente'}">-</div>
+                            </div>
+                            <div class="col-md-3" th:if="${picking.fechaAceptacion != null}">
+                                <label class="small text-muted text-uppercase fw-semibold">Fecha Aceptación</label>
+                                <div class="fw-bold" th:text="${#temporals.format(picking.fechaAceptacion, 'dd/MM/yyyy HH:mm')}">-</div>
+                            </div>
+                            <div class="col-md-3" th:if="${picking.fechaConfirmacion != null}">
+                                <label class="small text-muted text-uppercase fw-semibold">Camión</label>
+                                <div class="fw-bold" th:text="${picking.camion != null ? picking.camion.codigo + ' / ' + picking.camion.placa : 'No registrado'}">-</div>
+                            </div>
+                            <div class="col-md-3" th:if="${picking.fechaConfirmacion != null}">
+                                <label class="small text-muted text-uppercase fw-semibold">Peso despachado</label>
+                                <div class="fw-bold" th:text="${picking.pesoTotalKg + ' kg'}">-</div>
+                            </div>
+                            <div class="col-md-6" th:if="${picking.fechaConfirmacion != null}">
+                                <label class="small text-muted text-uppercase fw-semibold">Dirección de despacho</label>
+                                <div class="fw-bold" th:text="${picking.direccionDespacho}">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-4">
+                    <!-- Artículos a Recoger de la Solicitud -->
+                    <div class="col-lg-6">
+                        <div class="card shadow-sm border-0 h-100">
+                            <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                                <h6 class="mb-0 fw-bold"><i class="bi bi-list-task text-primary me-2"></i>Artículos Solicitados</h6>
+                                <button th:if="${esAlmacenero and (picking.estado.name() == 'ACEPTADO' or picking.estado.name() == 'EN_PROCESO')}"
+                                        type="button" data-bs-toggle="modal" data-bs-target="#modalRecogerLinea"
+                                        class="btn btn-sm btn-primary">
+                                    <i class="bi bi-box-seam me-1"></i> Registrar Recogida
+                                </button>
+                            </div>
+                            <div class="alert alert-warning m-3 mb-0"
+                                 th:if="${esAlmacenero and (picking.estado.name() == 'ACEPTADO' or picking.estado.name() == 'EN_PROCESO') and #lists.isEmpty(existencias)}">
+                                No hay stock válido disponible para los productos de esta solicitud. Verifica existencias, reservas y vigencia de los lotes.
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="table-light small text-uppercase text-secondary">
+                                            <tr>
+                                                <th>Producto</th>
+                                                <th class="text-center">Solicitada</th>
+                                                <th class="text-center">Despachada</th>
+                                                <th class="text-center">Por recoger</th>
+                                                <th>Presentación</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr th:each="linea : ${progresoLineas}">
+                                                <th:block th:with="det=${linea.detalleSolicitud}">
+                                                <td>
+                                                    <div class="fw-bold text-dark" th:text="${det.producto.nombre}">Producto</div>
+                                                    <small class="text-muted" th:text="${det.producto.codigo}">COD</small>
+                                                </td>
+                                                <td class="text-center fw-bold" th:text="${linea.cantidadSolicitada}">0</td>
+                                                <td class="text-center" th:text="${linea.cantidadDespachada}">0</td>
+                                                <td class="text-center fw-bold text-primary" th:text="${linea.cantidadPendiente}">0</td>
+                                                <td th:text="${det.producto.unidadPresentacion}">UNIDAD</td>
+                                                </th:block>
+                                            </tr>
+                                            <tr th:if="${#lists.isEmpty(progresoLineas)}">
+                                                <td colspan="5" class="text-center py-4 text-muted">La solicitud no tiene productos.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Líneas ya Recogidas y Reservadas -->
+                    <div class="col-lg-6">
+                        <div class="card shadow-sm border-0 h-100">
+                            <div class="card-header bg-white py-3 border-bottom">
+                                <h6 class="mb-0 fw-bold"><i class="bi bi-check2-all text-success me-2"></i>Lotes Recogidos y Reservados en Picking</h6>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="table-light small text-uppercase text-secondary">
+                                            <tr>
+                                                <th>Lote / Ubicación</th>
+                                                <th class="text-center">Cant. Recogida</th>
+                                                <th>Estado</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr th:each="pdet : ${picking.detalles}">
+                                                <td>
+                                                    <div class="fw-bold text-dark" th:text="${pdet.existencia.lote.codigoLote}">LOTE-001</div>
+                                                    <small class="text-muted" th:text="${pdet.existencia.ubicacion.codigo}">UBI</small>
+                                                </td>
+                                                <td class="text-center fw-bold fs-6 text-success" th:text="${pdet.cantidadRecogida}">0</td>
+                                                <td>
+                                                    <span class="badge" th:classappend="${pdet.estado.name() == 'RECOGIDO' ? 'bg-info text-dark' : 'bg-success'}" th:text="${pdet.estado}">ESTADO</span>
+                                                </td>
+                                            </tr>
+                                            <tr th:if="${#lists.isEmpty(picking.detalles)}">
+                                                <td colspan="3" class="text-center py-4 text-muted small">
+                                                    Aún no se han registrado recogidas de lotes para esta orden.
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" id="modalRecogerLinea" tabindex="-1" aria-hidden="true"
+                     th:if="${esAlmacenero and (picking.estado.name() == 'ACEPTADO' or picking.estado.name() == 'EN_PROCESO')}">
+                    <div class="modal-dialog modal-lg modal-dialog-centered">
+                        <div class="modal-content">
+                            <form th:action="@{/pickings/{id}/recoger(id=${picking.idPicking})}" method="post">
+                                <div class="modal-header">
+                                    <h5 class="modal-title"><i class="bi bi-box-seam text-primary me-2"></i>Registrar productos recogidos</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label class="form-label fw-semibold" for="lineaSeleccionada">Producto solicitado *</label>
+                                            <select class="form-select" name="idDetalleSolicitud" id="lineaSeleccionada" required>
+                                                <option value="">-- Seleccionar producto --</option>
+                                                <option th:each="linea : ${progresoLineas}"
+                                                        th:with="det=${linea.detalleSolicitud}"
+                                                        th:value="${det.idDetalleSolicitud}"
+                                                        th:attr="data-producto=${det.producto.idProducto},
+                                                                 data-solicitada=${linea.cantidadSolicitada},
+                                                                 data-despachada=${linea.cantidadDespachada},
+                                                                 data-recogida=${linea.cantidadRecogida},
+                                                                 data-pendiente=${linea.cantidadPendiente}"
+                                                        th:text="${det.producto.nombre + ' (' + det.producto.codigo + ')'}">
+                                                    Producto
+                                                </option>
+                                            </select>
+                                            <div id="detalleLineaPicking" class="form-text mt-2" role="status">
+                                                Selecciona un producto para ver las cantidades de la solicitud.
+                                            </div>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <label class="form-label fw-semibold" for="existenciaSeleccionada">Lote y ubicación *</label>
+                                            <select class="form-select" name="idExistencia" id="existenciaSeleccionada" required>
+                                                <option value="">-- Selecciona primero un producto --</option>
+                                                <option th:each="e : ${existencias}"
+                                                        th:value="${e.idExistencia}"
+                                                        th:attr="data-producto=${e.producto.idProducto},
+                                                                 data-disponible=${e.stockDisponible}"
+                                                        th:text="${e.producto.nombre + ' | Lote: ' + e.lote.codigoLote + ' | ' + e.ubicacion.codigo + ' (Disponible: ' + e.stockDisponible + ')'}">
+                                                    Existencia
+                                                </option>
+                                            </select>
+                                            <div class="form-text">Solo se muestran lotes activos, vigentes y del producto seleccionado.</div>
+                                            <div id="mensajeExistencias" class="small text-danger mt-1" role="status"></div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label fw-semibold" for="cantidadRecogida">Cantidad a recoger *</label>
+                                            <input type="number" class="form-control" name="cantidadRecogida" id="cantidadRecogida"
+                                                   min="1" required placeholder="Unidades">
+                                        </div>
+                                    </div>
+                                    <div class="alert alert-warning mt-3 mb-0" th:if="${#lists.isEmpty(existencias)}">
+                                        No hay stock válido disponible para los productos solicitados.
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                    <button id="guardarRecogida" type="submit" class="btn btn-primary"
+                                            th:disabled="${#lists.isEmpty(existencias)}">
+                                        Guardar recogida
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" id="modalConfirmarDespacho" tabindex="-1" aria-hidden="true"
+                     th:if="${esAlmacenero and picking.estado.name() == 'COMPLETADO'}">
+                    <div class="modal-dialog modal-lg modal-dialog-centered">
+                        <div class="modal-content">
+                            <form th:action="@{/pickings/{id}/despachar(id=${picking.idPicking})}" method="post">
+                                <div class="modal-header">
+                                    <h5 class="modal-title"><i class="bi bi-truck text-success me-2"></i>Confirmar despacho</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="alert alert-danger" th:if="${errorPesoDespacho != null}" th:text="${errorPesoDespacho}"></div>
+                                    <div class="alert alert-warning" th:if="${#lists.isEmpty(camiones)}">
+                                        No hay camiones activos. Solicita al administrador registrar uno antes de despachar.
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label class="form-label fw-semibold" for="direccionDespacho">Dirección de entrega *</label>
+                                            <textarea class="form-control" id="direccionDespacho" name="direccionDespacho"
+                                                      rows="2" maxlength="500" required
+                                                      th:text="${picking.solicitud.destino}"></textarea>
+                                        </div>
+                                        <div class="col-md-7">
+                                            <label class="form-label fw-semibold" for="idCamion">Camión *</label>
+                                            <select class="form-select" id="idCamion" name="idCamion" required>
+                                                <option value="">-- Seleccionar camión --</option>
+                                                <option th:each="camion : ${camiones}" th:value="${camion.idCamion}"
+                                                        th:text="${camion.codigo + ' | Placa: ' + camion.placa + ' | Capacidad: ' + camion.capacidadCargaKg + ' kg'}">
+                                                    Camión
+                                                </option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label fw-semibold">Peso calculado del despacho</label>
+                                            <div class="form-control bg-light"
+                                                 th:text="${pesoDespachoEstimado != null ? pesoDespachoEstimado + ' kg' : 'No disponible'}">0 kg</div>
+                                            <div class="form-text">Calculado con el peso unitario del catálogo y las cantidades recogidas.</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                    <button type="submit" class="btn btn-success"
+                                            th:disabled="${#lists.isEmpty(camiones) or errorPesoDespacho != null}">
+                                        Confirmar y descontar inventario
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        window.addEventListener('DOMContentLoaded', () => {
+            const linea = document.getElementById('lineaSeleccionada');
+            const existencia = document.getElementById('existenciaSeleccionada');
+            const mensaje = document.getElementById('mensajeExistencias');
+            const cantidad = document.getElementById('cantidadRecogida');
+            const detalle = document.getElementById('detalleLineaPicking');
+            const formulario = cantidad?.closest('form');
+            const guardar = document.getElementById('guardarRecogida');
+            if (!linea || !existencia || !mensaje || !cantidad || !detalle || !formulario || !guardar) return;
+
+            const opciones = Array.from(existencia.options).slice(1);
+            const actualizarBoton = () => {
+                const pendiente = Number(linea.selectedOptions[0]?.dataset.pendiente || 0);
+                const stockLote = Number(existencia.selectedOptions[0]?.dataset.disponible || 0);
+                const maximo = Math.min(pendiente, stockLote);
+                const valor = Number(cantidad.value);
+                guardar.disabled = !linea.value || !existencia.value || maximo <= 0
+                    || !Number.isInteger(valor) || valor < 1 || valor > maximo;
+            };
+            opciones.forEach((opcion) => {
+                opcion.hidden = true;
+                opcion.disabled = true;
+            });
+            linea.addEventListener('change', () => {
+                existencia.value = '';
+                cantidad.value = '';
+                let disponibles = 0;
+                const productoSeleccionado = linea.selectedOptions[0]?.dataset.producto;
+                const seleccion = linea.selectedOptions[0];
+                if (seleccion && seleccion.value) {
+                    detalle.textContent = `Solicitado: ${seleccion.dataset.solicitada}; despachado: ${seleccion.dataset.despachada}; recogido en este picking: ${seleccion.dataset.recogida}; pendiente: ${seleccion.dataset.pendiente}.`;
+                    cantidad.max = seleccion.dataset.pendiente;
+                    cantidad.placeholder = `Máx. ${seleccion.dataset.pendiente}`;
+                    cantidad.disabled = Number(seleccion.dataset.pendiente) <= 0;
+                    if (cantidad.disabled) {
+                        mensaje.textContent = 'Esta línea no tiene cantidades pendientes por recoger.';
+                    }
+                } else {
+                    detalle.textContent = 'Selecciona un producto para ver las cantidades de la solicitud.';
+                    cantidad.removeAttribute('max');
+                    cantidad.disabled = false;
+                    mensaje.textContent = '';
+                }
+                opciones.forEach((opcion) => {
+                    const corresponde = productoSeleccionado && opcion.dataset.producto === productoSeleccionado;
+                    opcion.hidden = !corresponde;
+                    opcion.disabled = !corresponde;
+                    if (corresponde) disponibles++;
+                });
+                mensaje.textContent = disponibles === 0
+                    ? 'No hay existencias disponibles para la línea seleccionada.'
+                    : (Number(seleccion?.dataset.pendiente || 0) <= 0
+                        ? 'Esta línea no tiene cantidades pendientes por recoger.'
+                        : '');
+                actualizarBoton();
+            });
+            existencia.addEventListener('change', () => {
+                const stockLote = Number(existencia.selectedOptions[0]?.dataset.disponible || 0);
+                const pendiente = Number(linea.selectedOptions[0]?.dataset.pendiente || 0);
+                if (existencia.value) {
+                    cantidad.max = Math.min(stockLote, pendiente);
+                    cantidad.placeholder = `Máx. ${cantidad.max}`;
+                }
+                actualizarBoton();
+            });
+            cantidad.addEventListener('input', actualizarBoton);
+            formulario.addEventListener('submit', (event) => {
+                actualizarBoton();
+                if (guardar.disabled) {
+                    event.preventDefault();
+                }
+            });
+            actualizarBoton();
+        });
+    </script>
+</body>
+</html>

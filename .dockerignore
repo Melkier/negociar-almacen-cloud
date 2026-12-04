@@ -1,0 +1,16 @@
+.git
+.idea
+.vscode
+.mvn
+target
+*.log
+backups
+logs
+.env
+.env.*
+**/negociar_almacen2.sql
+.revision
+negociar-main
+*.zip
+*.docx
+src/main/java/**/*.sql
