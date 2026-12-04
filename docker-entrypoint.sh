@@ -33,8 +33,11 @@ if [ -z "${DB_URL:-}" ] && [ -n "${DATABASE_URL:-}" ]; then
         localhost|127.0.0.1|postgres)
             DEFAULT_SSL="prefer"
             ;;
-        *)
+        *.*)
             DEFAULT_SSL="require"
+            ;;
+        *)
+            DEFAULT_SSL="prefer"
             ;;
     esac
 
