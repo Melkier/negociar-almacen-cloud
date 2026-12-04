@@ -34,15 +34,7 @@ jobs:
       - name: Pruebas PostgreSQL y migraciones Flyway V1-V4
         run: >-
           bash mvnw -B verify
-          -Dspring.datasource.url=jdbc:postgresql://localhost:5432/negociar_ci
-          -Dspring.datasource.driverClassName=org.postgresql.Driver
-          -Dspring.datasource.username=negociar_ci
-          -Dspring.datasource.password=ci-isolated-database-password
-          -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
-          -Dspring.jpa.hibernate.ddl-auto=validate
-          -Dspring.flyway.enabled=true
-          -Dspring.flyway.schemas=inventario
-          -Dspring.flyway.default-schema=inventario
+          -DargLine="-Dspring.datasource.url=jdbc:postgresql://localhost:5432/negociar_ci -Dspring.datasource.driverClassName=org.postgresql.Driver -Dspring.datasource.username=negociar_ci -Dspring.datasource.password=ci-isolated-database-password -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect -Dspring.jpa.hibernate.ddl-auto=validate -Dspring.flyway.enabled=true -Dspring.flyway.schemas=inventario -Dspring.flyway.default-schema=inventario"
       - name: Validar topologia Docker Compose
         env:
           POSTGRES_PASSWORD: ci-compose-validation-password
@@ -108,7 +100,11 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Disparar despliegue automatizado opcional (Render Deploy Hook)
-        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
         env:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: curl -fsS -X POST "$DEPLOY_HOOK"
+        run: |
+          if [ -n "${DEPLOY_HOOK:-}" ]; then
+            curl -fsS -X POST "$DEPLOY_HOOK"
+          else
+            echo "Sin RENDER_DEPLOY_HOOK_URL configurado; despliegue continuo enlazado por Render."
+          fi
