@@ -2,6 +2,7 @@ import gzip
 import hashlib
 import importlib.util
 import os
+import secrets
 import subprocess
 import tempfile
 import unittest
@@ -18,7 +19,7 @@ class RecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.admin = os.environ["TEST_DATABASE_URL"]
-        cls.key = "clave-de-pruebas-sin-uso-en-produccion-2026"
+        cls.key = secrets.token_urlsafe(32)
         os.environ["BACKUP_ENCRYPTION_PASSPHRASE"] = cls.key
         cls.source = cls.admin.rsplit("/", 1)[0] + "/backup_fixture"
         cls.target = cls.admin.rsplit("/", 1)[0] + "/restore_fixture"
@@ -84,7 +85,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_wrong_key_is_rejected_before_connecting(self):
         artifact = self.artifact()
-        os.environ["BACKUP_ENCRYPTION_PASSPHRASE"] = "otra-clave-de-pruebas-sin-uso-real-2026"
+        os.environ["BACKUP_ENCRYPTION_PASSPHRASE"] = secrets.token_urlsafe(32)
         with self.assertRaisesRegex(RuntimeError, "descifrar"):
             database.restore(artifact, "postgresql://unreachable.invalid/test")
 
