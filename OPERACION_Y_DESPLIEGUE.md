@@ -38,6 +38,12 @@ Respalda la base y verifica en una copia que el esquema existente coincide con V
 
 ## Publicación, observabilidad, HA y verificación
 
+### Entorno Cloud Activo (Render + GitHub Actions)
+
+- **Cuenta Render 1 (Aplicación y Datos):** `render.yaml` despliega `negociar-db` (PostgreSQL 17) y `negociar-web` (`https://negociar-web.onrender.com/login`, healthcheck `/actuator/health`, métricas `/actuator/prometheus`).
+- **Cuenta Render 2 (Monitoreo):** `infra/monitoring-cloud/render.yaml` (`infra/monitoring-cloud/Dockerfile`) despliega `negociar-monitor` (`https://negociar-monitor.onrender.com/`) con NGINX + Grafana 11.3.0 (`/`) + Prometheus v2.55.1 (`/prometheus/`, scrape HTTPS cada 15s a `negociar-web.onrender.com` y reglas `MON01`–`MON07`).
+- **Keep-Alive y Backups DRP en la Nube:** `.github/workflows/keepalive.yml` mantiene activos los servicios mediante `CLOUD_HEALTH_URL` y `MONITOR_HEALTH_URL`, y `.github/workflows/backup-cloud.yml` ejecuta `pg_dump` desde `CLOUD_DB_EXTERNAL_URL`, valida `.sha256`, prueba la restauración en PostgreSQL 17 aislado midiendo RTO y conserva el respaldo 30 días en GitHub Actions Artifacts.
+
 ### Docker Compose con Alta Disponibilidad y Monitoreo
 
 `docker-compose.yml` orquesta la topología completa en red privada `negociar_net`:

@@ -1,0 +1,104 @@
+name: Backup y Verificacion DRP Nube NEGOCIAR
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup-and-restore-verify:
+    name: Respaldo PostgreSQL Cloud y Prueba DRP
+    runs-on: ubuntu-latest
+    services:
+      postgres-verify:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: negociar_restore_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: restore_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Validar secreto CLOUD_DB_EXTERNAL_URL
+        env:
+          DB_URI: ${{ secrets.CLOUD_DB_EXTERNAL_URL }}
+        run: |
+          if [ -z "${DB_URI:-}" ]; then
+            echo "ERROR: Define el secreto CLOUD_DB_EXTERNAL_URL en GitHub Actions." >&2
+            exit 1
+          fi
+
+      - name: Ejecutar pg_dump desde Render PostgreSQL 17 y generar SHA-256
+        env:
+          DB_URI: ${{ secrets.CLOUD_DB_EXTERNAL_URL }}
+        run: |
+          mkdir -p backups
+          STAMP="$(date -u +%Y%m%d_%H%M%SZ)"
+          FILE="negociar-db-${STAMP}.sql.gz"
+          docker run --rm --network host -e PGSSLMODE=require -e DB_URI="$DB_URI" postgres:17-alpine \
+            sh -c 'pg_dump "$DB_URI" --schema=inventario --no-owner --no-privileges' \
+            | gzip -9 > "backups/${FILE}"
+          gzip -t "backups/${FILE}"
+          (cd backups && sha256sum "${FILE}" > "${FILE}.sha256" && sha256sum -c "${FILE}.sha256")
+          echo "BACKUP_FILE=${FILE}" >> "$GITHUB_ENV"
+
+      - name: Restaurar respaldo en PostgreSQL 17 aislado y validar invariantes (RTO)
+        run: |
+          START_TS="$(date +%s)"
+          gunzip -c "backups/${BACKUP_FILE}" | docker run --rm -i --network host \
+            -e PGPASSWORD=restore_test_password postgres:17-alpine \
+            psql -h 127.0.0.1 -p 5432 -U postgres -d negociar_restore_test -v ON_ERROR_STOP=1 >/dev/null
+
+          COUNTS="$(docker run --rm --network host -e PGPASSWORD=restore_test_password postgres:17-alpine \
+            psql -h 127.0.0.1 -p 5432 -U postgres -d negociar_restore_test -At -v ON_ERROR_STOP=1 -c "
+              SELECT 'usuarios=' || COUNT(*) FROM inventario.usuarios
+              UNION ALL SELECT 'productos=' || COUNT(*) FROM inventario.productos
+              UNION ALL SELECT 'lotes=' || COUNT(*) FROM inventario.lotes
+              UNION ALL SELECT 'existencias=' || COUNT(*) FROM inventario.existencias
+              UNION ALL SELECT 'movimientos_inventario=' || COUNT(*) FROM inventario.movimientos_inventario
+              UNION ALL SELECT 'solicitudes_ajuste=' || COUNT(*) FROM inventario.solicitudes_ajuste
+              UNION ALL SELECT 'flyway_schema_history=' || COUNT(*) FROM inventario.flyway_schema_history;
+            ")"
+          INVALID="$(docker run --rm --network host -e PGPASSWORD=restore_test_password postgres:17-alpine \
+            psql -h 127.0.0.1 -p 5432 -U postgres -d negociar_restore_test -At -v ON_ERROR_STOP=1 -c "
+              SELECT COUNT(*) FROM inventario.existencias
+              WHERE stock_fisico < 0 OR stock_reservado < 0 OR stock_reservado > stock_fisico;
+            ")"
+          ELAPSED="$(( $(date +%s) - START_TS ))"
+          SIZE_BYTES="$(wc -c < "backups/${BACKUP_FILE}")"
+          SHA_VAL="$(cat "backups/${BACKUP_FILE}.sha256")"
+
+          U_CNT="$(echo "$COUNTS" | awk -F= '$1=="usuarios"{print $2}')"
+          P_CNT="$(echo "$COUNTS" | awk -F= '$1=="productos"{print $2}')"
+          E_CNT="$(echo "$COUNTS" | awk -F= '$1=="existencias"{print $2}')"
+
+          if [ "${INVALID:-1}" -ne 0 ] || [ "${U_CNT:-0}" -lt 2 ] || [ "${P_CNT:-0}" -lt 1 ] || [ "${E_CNT:-0}" -lt 1 ]; then
+            echo "ERROR: Fallo en invariantes tras restauracion (saldos_invalidos=$INVALID, usuarios=$U_CNT, productos=$P_CNT, existencias=$E_CNT)" >&2
+            exit 1
+          fi
+
+          {
+            echo "fecha_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "archivo=${BACKUP_FILE}"
+            echo "tamano_bytes=${SIZE_BYTES}"
+            echo "sha256=${SHA_VAL}"
+            echo "rto_segundos=${ELAPSED}"
+            echo "saldos_invalidos=${INVALID}"
+            echo "$COUNTS"
+          } | tee backups/restore-report.txt
+
+      - name: Guardar respaldo y reporte DRP como artefacto en la nube
+        uses: actions/upload-artifact@v4
+        with:
+          name: negociar-cloud-backup-${{ github.run_number }}
+          path: backups/
+          retention-days: 30
