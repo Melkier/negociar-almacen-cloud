@@ -5,7 +5,6 @@ import com.grupo05.negociar.service.seguridad.SessionAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -25,9 +24,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
-
-    @Value("${app.security.allow-hf-iframe:false}")
-    private boolean allowHfIframe;
 
     @Bean
     UserDetailsService noPasswordAuthenticationUsers() {
@@ -126,12 +122,6 @@ public class SecurityConfig {
     @Order(2)
     SecurityFilterChain webSecurityFilterChain(
             HttpSecurity http, SessionAuthenticationFilter sessionAuthenticationFilter) throws Exception {
-        if (allowHfIframe) {
-            http.headers(headers -> headers
-                    .frameOptions(frame -> frame.disable())
-                    .contentSecurityPolicy(csp -> csp.policyDirectives(
-                            "frame-ancestors 'self' https://huggingface.co https://*.hf.space")));
-        }
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
