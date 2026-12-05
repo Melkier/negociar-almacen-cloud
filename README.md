@@ -8,13 +8,13 @@ La aplicación usa Java 21, Spring Boot 4.1.1, Thymeleaf y PostgreSQL 17. Las mi
 
 Necesitas Docker Engine con Docker Compose.
 
-1. Copia `.env.example` a `.env` y reemplaza las contraseñas y `JWT_SECRET`.
+1. Copia `.env.example` a `.env` y reemplaza las contraseñas, `JWT_SECRET` y `METRICS_SCRAPE_TOKEN`.
 2. Ejecuta `docker compose up -d --build` desde la raíz del repositorio.
 3. Abre [el inicio de sesión](http://localhost:8080/login).
 
 En una base vacía se crean `admin@negociar.com` y `almacen@negociar.com` con las claves indicadas en `INITIAL_ADMIN_PASSWORD` e `INITIAL_OPERATOR_PASSWORD`. Los datos de demostración se habilitan aparte con `APP_SEED_DEMO_DATA=true`.
 
-Compose incluye PostgreSQL, dos instancias de la aplicación detrás de NGINX, [Prometheus](http://localhost:9090) y [Grafana](http://localhost:3000). Los datos de PostgreSQL se guardan en el volumen `pgdata`.
+Compose incluye PostgreSQL, dos instancias de la aplicación detrás de NGINX, [Prometheus en loopback local](http://127.0.0.1:9090) y [Grafana](http://localhost:3000). Los datos de PostgreSQL se guardan en el volumen `pgdata`.
 
 ## Compilar y ejecutar sin Docker
 
@@ -37,12 +37,10 @@ Direcciones documentadas para esta instalación:
 | --- | --- |
 | Aplicación | https://negociar-web.onrender.com/login |
 | Estado de la aplicación | https://negociar-web.onrender.com/actuator/health |
-| Métricas | https://negociar-web.onrender.com/actuator/prometheus |
+| Métricas (Bearer `METRICS_SCRAPE_TOKEN`) | https://negociar-web.onrender.com/actuator/prometheus |
 | Grafana | https://negociar-monitor.onrender.com/ |
-| Destinos de Prometheus | https://negociar-monitor.onrender.com/prometheus/targets |
-| Alertas | https://negociar-monitor.onrender.com/prometheus/alerts |
 
-Las claves de demostración de esta configuración figuran en los archivos de Render. Cámbialas para una instalación propia. La disponibilidad depende del despliegue y del plan contratado.
+Los manifiestos de Render (`render.yaml` e `infra/monitoring-cloud/render.yaml`) no almacenan contraseñas ni tokens: `INITIAL_ADMIN_PASSWORD`, `INITIAL_OPERATOR_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` y `METRICS_SCRAPE_TOKEN` se configuran como variables privadas en el panel del proveedor (`sync: false`). Prometheus corre solo en loopback interno (`127.0.0.1:9090`) para Grafana; `/prometheus` y `/prometheus/` responden `404` hacia el exterior. La disponibilidad depende del despliegue y del plan contratado.
 
 ## Operación y mantenimiento
 

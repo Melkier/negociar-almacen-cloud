@@ -5,19 +5,25 @@ import com.grupo05.negociar.service.seguridad.SessionAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.MediaType;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 @Configuration
 @EnableMethodSecurity
@@ -53,7 +59,9 @@ public class SecurityConfig {
     @Bean
     @Order(0)
     SecurityFilterChain actuatorSecurityFilterChain(
-            HttpSecurity http, JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
+            HttpSecurity http,
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            @Value("${app.metrics.scrape-token:}") String scrapeToken) throws Exception {
         return http
                 .securityMatcher("/actuator/**")
                 .csrf(csrf -> csrf.disable())
@@ -62,9 +70,18 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/actuator/health",
                                 "/actuator/health/**",
-                                "/actuator/info",
-                                "/actuator/prometheus")
+                                "/actuator/info")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus")
+                        .access((authentication, context) -> {
+                            String token = scrapeToken == null ? "" : scrapeToken.trim();
+                            String header = context.getRequest().getHeader("Authorization");
+                            boolean allowed = token.length() >= 32 && header != null
+                                    && MessageDigest.isEqual(
+                                            ("Bearer " + token).getBytes(StandardCharsets.UTF_8),
+                                            header.getBytes(StandardCharsets.UTF_8));
+                            return new AuthorizationDecision(allowed);
+                        })
                         .anyRequest().hasRole("ADMIN"))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) -> {

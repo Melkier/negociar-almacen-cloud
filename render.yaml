@@ -21,14 +21,16 @@ services:
       - key: SESSION_COOKIE_SECURE
         value: "true"
       - key: INITIAL_ADMIN_PASSWORD
-        value: "Admin#Negociar2026!"
+        sync: false
       - key: INITIAL_OPERATOR_PASSWORD
-        value: "Operador#Neg2026!"
+        sync: false
       - key: APP_SEED_DEMO_DATA
-        value: "true"
+        value: "false"
       - key: INSTANCE_NAME
         value: "negociar-cloud"
       - key: JVM_MAX_RAM_PERCENTAGE
         value: "55.0"
       - key: DB_POOL_MAX
         value: "5"
+      - key: METRICS_SCRAPE_TOKEN
+        sync: false

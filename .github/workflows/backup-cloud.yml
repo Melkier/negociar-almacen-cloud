@@ -5,6 +5,10 @@ on:
     - cron: '0 4 * * *'
   workflow_dispatch:
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 
@@ -96,9 +100,29 @@ jobs:
             echo "$COUNTS"
           } | tee backups/restore-report.txt
 
-      - name: Guardar respaldo y reporte DRP como artefacto en la nube
+      - name: Cifrar respaldo con GPG AES-256 y verificar descifrado
+        env:
+          BACKUP_KEY: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ "${#BACKUP_KEY}" -lt 32 ]; then
+            echo "ERROR: Configura el secreto BACKUP_ENCRYPTION_PASSPHRASE con al menos 32 caracteres." >&2
+            exit 1
+          fi
+          mkdir -m 700 salida
+          printf '%s' "$BACKUP_KEY" | gpg --batch --pinentry-mode loopback --no-symkey-cache --passphrase-fd 0 --cipher-algo AES256 --symmetric --output "salida/${BACKUP_FILE}.gpg" "backups/${BACKUP_FILE}"
+          printf '%s' "$BACKUP_KEY" | gpg --batch --pinentry-mode loopback --no-symkey-cache --passphrase-fd 0 --decrypt "salida/${BACKUP_FILE}.gpg" | cmp - "backups/${BACKUP_FILE}"
+          (cd salida && sha256sum "${BACKUP_FILE}.gpg" > "${BACKUP_FILE}.gpg.sha256" && sha256sum -c "${BACKUP_FILE}.gpg.sha256")
+          GPG_SHA="$(cat "salida/${BACKUP_FILE}.gpg.sha256")"
+          cp backups/restore-report.txt salida/restore-report.txt
+          {
+            echo "archivo_cifrado=${BACKUP_FILE}.gpg"
+            echo "sha256_gpg=${GPG_SHA}"
+          } >> salida/restore-report.txt
+
+      - name: Guardar respaldo cifrado y reporte DRP como artefacto en la nube
         uses: actions/upload-artifact@v4
         with:
           name: negociar-cloud-backup-${{ github.run_number }}
-          path: backups/
+          path: salida/
           retention-days: 30

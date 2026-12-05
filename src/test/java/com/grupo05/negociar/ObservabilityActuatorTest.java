@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "app.metrics.scrape-token=isolated-test-metrics-token-at-least-32",
         "app.jwt.secret=test-secret-with-at-least-32-characters",
         "app.seed.admin-password=Test-Admin-2026!",
         "app.seed.operator-password=Test-Operador-2026!"
@@ -56,11 +57,26 @@ class ObservabilityActuatorTest {
 
     @Test
     void prometheusEndpointExposesNegociarAndJvmMetrics() throws Exception {
-        mockMvc.perform(get("/actuator/prometheus"))
+        mockMvc.perform(get("/actuator/prometheus")
+                        .header("Authorization", "Bearer isolated-test-metrics-token-at-least-32"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("negociar_auth_login_total")))
                 .andExpect(content().string(containsString("negociar_movimientos_total")))
                 .andExpect(content().string(containsString("jvm_memory_used_bytes")));
+    }
+
+    @Test
+    void scrapeTokenIsEnforcedAndScopedToPrometheus() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/prometheus")
+                        .header("Authorization", "Bearer token-incorrecto"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/metrics")
+                        .header("Authorization", "Bearer isolated-test-metrics-token-at-least-32"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -103,7 +119,8 @@ class ObservabilityActuatorTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/inicio"));
 
-        mockMvc.perform(get("/actuator/prometheus"))
+        mockMvc.perform(get("/actuator/prometheus")
+                        .header("Authorization", "Bearer isolated-test-metrics-token-at-least-32"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("outcome=\"success\"")));
     }

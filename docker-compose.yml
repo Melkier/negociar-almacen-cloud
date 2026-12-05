@@ -24,6 +24,7 @@ services:
       dockerfile: Dockerfile
     container_name: negociar-app1
     environment:
+      METRICS_SCRAPE_TOKEN: ${METRICS_SCRAPE_TOKEN:?Define METRICS_SCRAPE_TOKEN}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-negociar_almacen}
       DB_USERNAME: ${POSTGRES_USER:-negociar}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
@@ -56,6 +57,7 @@ services:
       dockerfile: Dockerfile
     container_name: negociar-app2
     environment:
+      METRICS_SCRAPE_TOKEN: ${METRICS_SCRAPE_TOKEN:?Define METRICS_SCRAPE_TOKEN}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-negociar_almacen}
       DB_USERNAME: ${POSTGRES_USER:-negociar}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
@@ -109,7 +111,9 @@ services:
     image: prom/prometheus:v2.55.1
     container_name: negociar-prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
+    secrets:
+      - metrics_token
     volumes:
       - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
@@ -146,6 +150,10 @@ volumes:
   app2_logs:
   prometheus_data:
   grafana_data:
+
+secrets:
+  metrics_token:
+    environment: METRICS_SCRAPE_TOKEN
 
 networks:
   negociar_net:

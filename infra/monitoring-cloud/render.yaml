@@ -12,4 +12,6 @@ services:
       - key: GRAFANA_ADMIN_USER
         value: "admin"
       - key: GRAFANA_ADMIN_PASSWORD
-        value: "Negociar#Grafana2026!"
+        sync: false
+      - key: METRICS_SCRAPE_TOKEN
+        sync: false

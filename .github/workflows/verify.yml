@@ -37,6 +37,7 @@ jobs:
           -DargLine="-Dspring.datasource.url=jdbc:postgresql://localhost:5432/negociar_ci -Dspring.datasource.driverClassName=org.postgresql.Driver -Dspring.datasource.username=negociar_ci -Dspring.datasource.password=ci-isolated-database-password -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect -Dspring.jpa.hibernate.ddl-auto=validate -Dspring.flyway.enabled=true -Dspring.flyway.schemas=inventario -Dspring.flyway.default-schema=inventario"
       - name: Validar topologia Docker Compose
         env:
+          METRICS_SCRAPE_TOKEN: ci-compose-only-placeholder-32-characters
           POSTGRES_PASSWORD: ci-compose-validation-password
           JWT_SECRET: ci-compose-validation-jwt-secret-min-32-chars
           GRAFANA_ADMIN_PASSWORD: ci-compose-validation-grafana-password

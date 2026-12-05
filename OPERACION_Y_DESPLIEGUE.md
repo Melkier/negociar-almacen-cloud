@@ -4,7 +4,7 @@ Java 21 y Spring Boot 4.1.1 con MVC, Thymeleaf, Spring Security, JPA y PostgreSQ
 
 ## Arranque
 
-Define `DB_URL` (URL JDBC PostgreSQL), `DB_USERNAME`, `DB_PASSWORD` y un `JWT_SECRET` privado aleatorio de al menos 32 bytes. En una base vacía, define también `INITIAL_ADMIN_PASSWORD` e `INITIAL_OPERATOR_PASSWORD`: mínimo 12 caracteres, complejidad y máximo 72 bytes UTF-8. No hay claves predeterminadas. El puerto usa `PORT` o 8080.
+Define `DB_URL` (URL JDBC PostgreSQL), `DB_USERNAME`, `DB_PASSWORD`, un `JWT_SECRET` privado aleatorio de al menos 32 bytes y `METRICS_SCRAPE_TOKEN` (token Bearer aleatorio de al menos 32 caracteres para `/actuator/prometheus`). En una base vacía, define también `INITIAL_ADMIN_PASSWORD` e `INITIAL_OPERATOR_PASSWORD`: mínimo 12 caracteres, complejidad y máximo 72 bytes UTF-8. No hay claves predeterminadas. El puerto usa `PORT` o 8080.
 
 Ejecuta `./mvnw verify` en Linux o `.\mvnw.cmd verify` en Windows y después `java -jar target/negociar-0.0.1-SNAPSHOT.jar`.
 
@@ -40,11 +40,11 @@ Respalda la base y verifica en una copia que el esquema existente coincide con V
 
 ### Render
 
-- **Cuenta Render 1 (Aplicación y Datos):** `render.yaml` despliega `negociar-db` (PostgreSQL 17) y `negociar-web` (`https://negociar-web.onrender.com/login`, healthcheck `/actuator/health`, métricas `/actuator/prometheus`).
-- **Cuenta Render 2 (Monitoreo):** `infra/monitoring-cloud/render.yaml` (`infra/monitoring-cloud/Dockerfile`) despliega `negociar-monitor` (`https://negociar-monitor.onrender.com/`) con NGINX + Grafana 11.3.0 (`/`) + Prometheus v2.55.1 (`/prometheus/`, scrape HTTPS cada 15s a `negociar-web.onrender.com` y reglas `MON01`–`MON07`).
+- **Cuenta Render 1 (Aplicación y Datos):** `render.yaml` despliega `negociar-db` (PostgreSQL 17) y `negociar-web` (`https://negociar-web.onrender.com/login`, healthcheck `/actuator/health`, métricas `/actuator/prometheus` protegidas con `Authorization: Bearer <METRICS_SCRAPE_TOKEN>`).
+- **Cuenta Render 2 (Monitoreo):** `infra/monitoring-cloud/render.yaml` (`infra/monitoring-cloud/Dockerfile`) despliega `negociar-monitor` (`https://negociar-monitor.onrender.com/`) con NGINX + Grafana 11.3.0 (`/`) + Prometheus v2.55.1 interno en `127.0.0.1:9090/prometheus` (los prefijos públicos `/prometheus` y `/prometheus/` devuelven `404`, scrape HTTPS autenticado cada 15s a `negociar-web.onrender.com` y reglas `MON01`–`MON07`).
 Las direcciones anteriores corresponden a la instalación documentada. Revisa los paneles del proveedor y los resultados de Actions para conocer su estado. El archivo de despliegue configura una instancia de la aplicación; las dos réplicas descritas abajo pertenecen a Docker Compose.
 
-Los archivos de Render incluyen claves de demostración. Sustitúyelas en una instalación propia y desactiva `APP_SEED_DEMO_DATA` si no necesitas los catálogos de ejemplo.
+Las credenciales y tokens sensibles (`INITIAL_ADMIN_PASSWORD`, `INITIAL_OPERATOR_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `METRICS_SCRAPE_TOKEN`) se configuran fuera del repositorio mediante variables privadas del proveedor (`sync: false`) y `APP_SEED_DEMO_DATA` permanece en `"false"` por defecto.
 
 ### Docker Compose
 
@@ -52,7 +52,7 @@ Los archivos de Render incluyen claves de demostración. Sustitúyelas en una in
 - `postgres`: PostgreSQL 17 con volumen persistente `pgdata` y healthcheck `pg_isready`.
 - `app1` y `app2`: dos réplicas de la aplicación construida con `Dockerfile` multi-stage no-root (`USER 10001:10001`) y `HEALTHCHECK` sobre `/actuator/health`.
 - `nginx`: balanceador inverso en el puerto `8080` (`infra/nginx/nginx.conf`) con `ip_hash` para afinidad de sesión web, failover automático y bloqueo externo de `/actuator/prometheus`.
-- `prometheus`: recolección cada 15s de `/actuator/prometheus` de ambas réplicas y reglas `MON01–MON07` (`infra/monitoring/alert_rules.yml`).
+- `prometheus`: recolección autenticada cada 15s de `/actuator/prometheus` usando `METRICS_SCRAPE_TOKEN` (`/run/secrets/metrics_token`), puerto expuesto solo en loopback (`127.0.0.1:9090`) y reglas `MON01–MON07` (`infra/monitoring/alert_rules.yml`).
 - `grafana`: datasource Prometheus y dashboard aprovisionado automáticamente (`infra/monitoring/grafana/dashboards/negociar-overview.json`) en el puerto `3000`.
 
 Ambas réplicas comparten una sola base PostgreSQL. Esta configuración permite repartir solicitudes, pero la base y el host siguen siendo puntos únicos de fallo. La afinidad de NGINX no replica las sesiones entre instancias.
@@ -85,11 +85,12 @@ Configura estas variables y secretos en el repositorio:
 | Variable | `CLOUD_HEALTH_URL` | URL completa del estado de la aplicación |
 | Variable | `MONITOR_HEALTH_URL` | URL completa del estado del monitoreo, por ejemplo `https://negociar-monitor.onrender.com/healthz` |
 | Secreto | `CLOUD_DB_EXTERNAL_URL` | URI externa de PostgreSQL para el respaldo en la nube |
+| Secreto | `BACKUP_ENCRYPTION_PASSPHRASE` | Frase aleatoria (>=32 caracteres) para cifrar con GPG AES-256 los respaldos cloud |
 | Secreto opcional | `RENDER_DEPLOY_HOOK_URL` | Webhook de despliegue de Render |
 
 `keepalive.yml` consulta los endpoints cada diez minutos cuando las variables están definidas. Las ejecuciones programadas dependen de GitHub Actions; no garantizan disponibilidad continua.
 
-`backup-cloud.yml` programa un respaldo diario a las 04:00 UTC y permite ejecución manual. Exporta el esquema `inventario`, valida el archivo, restaura en PostgreSQL 17 aislado y comprueba conteos y saldos de stock. Conserva el respaldo y el informe durante 30 días como artefactos de Actions. La comprobación exige al menos dos usuarios, un producto y una existencia; una base sin esos datos no la supera.
+`backup-cloud.yml` programa un respaldo diario a las 04:00 UTC y permite ejecución manual. Exporta el esquema `inventario`, valida el archivo, restaura en PostgreSQL 17 aislado comprobando conteos y saldos de stock, cifra la copia con GPG AES-256 (`BACKUP_ENCRYPTION_PASSPHRASE`), verifica bit a bit que el descifrado coincide con el original y publica únicamente el volcado `.gpg`, su huella SHA-256 y el informe durante 30 días como artefacto de Actions. La comprobación exige al menos dos usuarios, un producto y una existencia; una base sin esos datos no la supera.
 
 ### Compilación, pruebas y publicación
 
