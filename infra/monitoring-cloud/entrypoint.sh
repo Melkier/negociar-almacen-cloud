@@ -36,8 +36,10 @@ http {
         listen [::]:${PORT};
 
         location = /healthz {
-            default_type text/plain;
-            return 200 "ok\n";
+            proxy_pass http://127.0.0.1:9101/healthz;
+            proxy_connect_timeout 2s;
+            proxy_read_timeout 8s;
+            add_header Cache-Control "no-store" always;
         }
 
         location = /prometheus { return 404; }
@@ -56,31 +58,4 @@ http {
 }
 EOF
 
-/usr/local/bin/prometheus \
-    --config.file=/tmp/prometheus.yml \
-    --storage.tsdb.path=/var/lib/prometheus \
-    --storage.tsdb.retention.time=24h \
-    --storage.tsdb.retention.size=256MB \
-    --web.listen-address=127.0.0.1:9090 \
-    --web.external-url=/prometheus/ \
-    --web.route-prefix=/prometheus &
-
-GF_SERVER_HTTP_ADDR=127.0.0.1 \
-GF_SERVER_HTTP_PORT=3000 \
-GF_USERS_ALLOW_SIGN_UP=false \
-GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/negociar-overview.json \
-GF_SECURITY_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}" \
-GF_SECURITY_ADMIN_PASSWORD="$GRAFANA_ADMIN_PASSWORD" \
-/run.sh &
-
-i=0
-while [ "$i" -lt 30 ]; do
-    if curl -fsS --max-time 2 http://127.0.0.1:3000/api/health >/dev/null 2>&1 \
-        && curl -fsS --max-time 2 http://127.0.0.1:9090/prometheus/-/ready >/dev/null 2>&1; then
-        break
-    fi
-    i=$((i + 1))
-    sleep 1
-done
-
-exec nginx -c /tmp/nginx.conf -g "daemon off;"
+exec python3 /usr/local/lib/negociar/monitor.py

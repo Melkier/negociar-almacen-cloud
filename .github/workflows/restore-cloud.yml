@@ -1,0 +1,54 @@
+name: Recuperar respaldo cloud en base aislada
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: ID de la ejecución que publicó el respaldo cifrado
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: negociar_recovery
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: recovery-isolated-check
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.backup_run_id }}
+          pattern: negociar-cloud-backup-*
+          merge-multiple: true
+          path: respaldo
+      - name: Recuperar el artefacto cifrado y comprobar la base
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          RESTORE_DATABASE_URL: postgresql://postgres:recovery-isolated-check@127.0.0.1:5432/negociar_recovery
+          PGSSLMODE: disable
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find respaldo -maxdepth 1 -name '*.sql.gz.gpg' -type f)
+          [ "${#files[@]}" -eq 1 ] || { echo "Se esperaba un único respaldo cloud" >&2; exit 1; }
+          python3 scripts/cloud_database.py restore "${files[0]}" | tee recuperacion.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resultado-recuperacion-${{ github.run_number }}
+          path: recuperacion.json
+          retention-days: 30

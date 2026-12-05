@@ -2,7 +2,7 @@ FROM prom/prometheus:v2.55.1 AS prom
 
 FROM grafana/grafana:11.3.0
 USER root
-RUN apk add --no-cache nginx curl ca-certificates
+RUN apk add --no-cache nginx curl ca-certificates python3
 COPY --from=prom /bin/prometheus /usr/local/bin/prometheus
 COPY --from=prom /bin/promtool /usr/local/bin/promtool
 
@@ -12,6 +12,7 @@ COPY infra/monitoring-cloud/datasource.yml /etc/grafana/provisioning/datasources
 COPY infra/monitoring/grafana/provisioning/dashboards/dashboards.yml /etc/grafana/provisioning/dashboards/dashboards.yml
 COPY infra/monitoring/grafana/dashboards/negociar-overview.json /var/lib/grafana/dashboards/negociar-overview.json
 COPY infra/monitoring-cloud/entrypoint.sh /usr/local/bin/monitor-entrypoint.sh
+COPY infra/monitoring-cloud/monitor.py /usr/local/lib/negociar/monitor.py
 
 RUN sed -i 's/\r$//' /usr/local/bin/monitor-entrypoint.sh \
     && chmod +x /usr/local/bin/monitor-entrypoint.sh \

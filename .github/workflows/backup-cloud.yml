@@ -32,6 +32,7 @@ jobs:
           --health-retries 5
 
     steps:
+      - uses: actions/checkout@v4
       - name: Validar secreto CLOUD_DB_EXTERNAL_URL
         env:
           DB_URI: ${{ secrets.CLOUD_DB_EXTERNAL_URL }}
@@ -62,33 +63,12 @@ jobs:
             -e PGPASSWORD=restore_test_password postgres:17-alpine \
             psql -h 127.0.0.1 -p 5432 -U postgres -d negociar_restore_test -v ON_ERROR_STOP=1 >/dev/null
 
-          COUNTS="$(docker run --rm --network host -e PGPASSWORD=restore_test_password postgres:17-alpine \
-            psql -h 127.0.0.1 -p 5432 -U postgres -d negociar_restore_test -At -v ON_ERROR_STOP=1 -c "
-              SELECT 'usuarios=' || COUNT(*) FROM inventario.usuarios
-              UNION ALL SELECT 'productos=' || COUNT(*) FROM inventario.productos
-              UNION ALL SELECT 'lotes=' || COUNT(*) FROM inventario.lotes
-              UNION ALL SELECT 'existencias=' || COUNT(*) FROM inventario.existencias
-              UNION ALL SELECT 'movimientos_inventario=' || COUNT(*) FROM inventario.movimientos_inventario
-              UNION ALL SELECT 'solicitudes_ajuste=' || COUNT(*) FROM inventario.solicitudes_ajuste
-              UNION ALL SELECT 'flyway_schema_history=' || COUNT(*) FROM inventario.flyway_schema_history;
-            ")"
-          INVALID="$(docker run --rm --network host -e PGPASSWORD=restore_test_password postgres:17-alpine \
-            psql -h 127.0.0.1 -p 5432 -U postgres -d negociar_restore_test -At -v ON_ERROR_STOP=1 -c "
-              SELECT COUNT(*) FROM inventario.existencias
-              WHERE stock_fisico < 0 OR stock_reservado < 0 OR stock_reservado > stock_fisico;
-            ")"
+          RESTORE_DATABASE_URL=postgresql://postgres:restore_test_password@127.0.0.1:5432/negociar_restore_test \
+            PGSSLMODE=disable python3 scripts/cloud_database.py verify > backups/verification.json
+          COUNTS="$(python3 -c 'import json; d=json.load(open("backups/verification.json")); print("\n".join(f"{k}={v}" for k,v in d["conteos"].items()))')"
           ELAPSED="$(( $(date +%s) - START_TS ))"
           SIZE_BYTES="$(wc -c < "backups/${BACKUP_FILE}")"
           SHA_VAL="$(cat "backups/${BACKUP_FILE}.sha256")"
-
-          U_CNT="$(echo "$COUNTS" | awk -F= '$1=="usuarios"{print $2}')"
-          P_CNT="$(echo "$COUNTS" | awk -F= '$1=="productos"{print $2}')"
-          E_CNT="$(echo "$COUNTS" | awk -F= '$1=="existencias"{print $2}')"
-
-          if [ "${INVALID:-1}" -ne 0 ] || [ "${U_CNT:-0}" -lt 2 ] || [ "${P_CNT:-0}" -lt 1 ] || [ "${E_CNT:-0}" -lt 1 ]; then
-            echo "ERROR: Fallo en invariantes tras restauracion (saldos_invalidos=$INVALID, usuarios=$U_CNT, productos=$P_CNT, existencias=$E_CNT)" >&2
-            exit 1
-          fi
 
           {
             echo "fecha_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -96,7 +76,7 @@ jobs:
             echo "tamano_bytes=${SIZE_BYTES}"
             echo "sha256=${SHA_VAL}"
             echo "rto_segundos=${ELAPSED}"
-            echo "saldos_invalidos=${INVALID}"
+            echo "saldos_invalidos=0"
             echo "$COUNTS"
           } | tee backups/restore-report.txt
 
@@ -115,6 +95,7 @@ jobs:
           (cd salida && sha256sum "${BACKUP_FILE}.gpg" > "${BACKUP_FILE}.gpg.sha256" && sha256sum -c "${BACKUP_FILE}.gpg.sha256")
           GPG_SHA="$(cat "salida/${BACKUP_FILE}.gpg.sha256")"
           cp backups/restore-report.txt salida/restore-report.txt
+          cp backups/verification.json salida/verification.json
           {
             echo "archivo_cifrado=${BACKUP_FILE}.gpg"
             echo "sha256_gpg=${GPG_SHA}"

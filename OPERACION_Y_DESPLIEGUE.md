@@ -90,7 +90,14 @@ Configura estas variables y secretos en el repositorio:
 
 `keepalive.yml` consulta los endpoints cada diez minutos cuando las variables están definidas. Las ejecuciones programadas dependen de GitHub Actions; no garantizan disponibilidad continua.
 
-`backup-cloud.yml` programa un respaldo diario a las 04:00 UTC y permite ejecución manual. Exporta el esquema `inventario`, valida el archivo, restaura en PostgreSQL 17 aislado comprobando conteos y saldos de stock, cifra la copia con GPG AES-256 (`BACKUP_ENCRYPTION_PASSPHRASE`), verifica bit a bit que el descifrado coincide con el original y publica únicamente el volcado `.gpg`, su huella SHA-256 y el informe durante 30 días como artefacto de Actions. La comprobación exige al menos dos usuarios, un producto y una existencia; una base sin esos datos no la supera.
+`backup-cloud.yml` programa un respaldo diario a las 04:00 UTC y permite ejecución manual. Exporta el esquema `inventario`, valida el archivo, restaura en PostgreSQL 17 aislado comprobando conteos y saldos de stock, cifra la copia con GPG AES-256 (`BACKUP_ENCRYPTION_PASSPHRASE`), verifica bit a bit que el descifrado coincide con el original y publica el volcado `.gpg`, su huella SHA-256 y los informes de verificación durante 30 días como artefacto de Actions.
+La validación admite tablas vacías: comprueba que el esquema se pueda consultar y rechaza saldos negativos o reservas mayores al saldo físico. No exige productos ni existencias de demostración.
+
+Para recuperar un archivo ya publicado, ejecuta `restore-cloud.yml` desde Actions e indica el ID de la ejecución de respaldo. Descarga su artefacto, verifica SHA-256, descifra y restaura el SQL en PostgreSQL 17 aislado dentro del runner cloud. Publica el resultado como `resultado-recuperacion`; no se conecta a la base de operación.
+
+La misma recuperación puede ejecutarse en un host cloud con Python 3, Docker y GPG mediante `python3 scripts/cloud_database.py restore RUTA.sql.gz.gpg`. Requiere el archivo `.sha256` contiguo, `BACKUP_ENCRYPTION_PASSPHRASE` y `RESTORE_DATABASE_URL`. El destino debe estar vacío. `PGSSLMODE` usa `require` por defecto; el workflow aislado usa `disable` exclusivamente para su servicio interno de prueba.
+
+El monitor cloud comprueba Grafana y Prometheus en cada solicitud a `/healthz`, devuelve HTTP 503 si alguno no está disponible y supervisa ambos procesos. Si un proceso termina o no se completa el arranque, el contenedor sale con error para que Render lo detecte. Las alertas permanecen visibles en Grafana; no se añade ningún canal externo de notificación.
 
 ### Compilación, pruebas y publicación
 

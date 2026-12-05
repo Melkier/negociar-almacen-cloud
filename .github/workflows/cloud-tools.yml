@@ -1,0 +1,46 @@
+name: Verificar monitor y recuperacion cloud
+
+on:
+  push:
+    paths:
+      - 'infra/monitoring-cloud/**'
+      - 'scripts/cloud_database.py'
+      - 'scripts/tests/**'
+      - '.github/workflows/cloud-tools.yml'
+      - '.github/workflows/backup-cloud.yml'
+      - '.github/workflows/restore-cloud.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir el monitor
+        run: docker build -f infra/monitoring-cloud/Dockerfile -t negociar-monitor-test .
+      - name: Comprobar salud, recuperacion y salida ante fallos
+        run: python3 -m unittest discover -s scripts/tests -p test_monitor_container.py -v
+  recovery:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: recovery-isolated-check
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar respaldos vacios, cifrado, integridad y destino protegido
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:recovery-isolated-check@127.0.0.1:5432/postgres
+          PGSSLMODE: disable
+        run: python3 -m unittest discover -s scripts/tests -p test_cloud_database.py -v

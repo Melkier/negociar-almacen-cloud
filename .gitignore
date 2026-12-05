@@ -45,3 +45,4 @@ logs/
 backups/
 .env
 /.revision/
+__pycache__/
