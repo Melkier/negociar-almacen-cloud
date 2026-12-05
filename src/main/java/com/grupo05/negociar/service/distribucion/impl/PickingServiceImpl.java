@@ -32,7 +32,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -159,7 +158,6 @@ public class PickingServiceImpl implements PickingService {
             throw new ReglaNegocioException("No se puede recoger de un lote vencido");
         }
 
-        // RF19: Validar disponible libre
         long disponibleLibre = existencia.getStockFisico() - existencia.getStockReservado();
         if (disponibleLibre < cantidadRecogida) {
             throw new ReglaNegocioException("Stock libre insuficiente en la ubicación elegida. Libre: " + disponibleLibre + ", Solicitado: " + cantidadRecogida);
@@ -169,7 +167,6 @@ public class PickingServiceImpl implements PickingService {
         // Así se conserva el orden ubicación -> existencia también frente a una recepción.
         existenciaService.modificarStockReservado(idExistencia, cantidadRecogida);
 
-        // 1. Crear detalle de picking
         DetallePicking detallePicking = new DetallePicking();
         detallePicking.setPicking(picking);
         detallePicking.setDetalleSolicitud(detalleSolicitud);
@@ -181,7 +178,6 @@ public class PickingServiceImpl implements PickingService {
 
         DetallePicking detalleGuardado = detallePickingRepository.save(detallePicking);
 
-        // 3. Crear registro de reserva activa
         ReservaInventario reserva = new ReservaInventario();
         reserva.setExistencia(existencia);
         reserva.setDetallePicking(detalleGuardado);
@@ -282,7 +278,6 @@ public class PickingServiceImpl implements PickingService {
             }
         }
 
-        // Cabecera de movimiento SALIDA por despacho
         MovimientoInventario movimiento = new MovimientoInventario();
         movimiento.setTipoMovimiento(TipoMovimiento.SALIDA);
         movimiento.setEstado(EstadoMovimiento.CONFIRMADO);
@@ -394,7 +389,6 @@ public class PickingServiceImpl implements PickingService {
                     reserva.setFechaCierre(OffsetDateTime.now());
                     reservaInventarioRepository.save(reserva);
 
-                    // RF20: Liberación solo reduce reservado, restituyendo disponibilidad
                     existenciaService.modificarStockReservado(reserva.getExistencia().getIdExistencia(), -reserva.getCantidad());
                 }
             }

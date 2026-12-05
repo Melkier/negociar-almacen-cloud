@@ -10,7 +10,6 @@ import java.util.List;
 @Repository
 public interface ReservaInventarioRepository extends JpaRepository<ReservaInventario, Long> {
 
-    List<ReservaInventario> findByExistencia_IdExistenciaAndEstado(Long idExistencia, EstadoReserva estado);
 
     List<ReservaInventario> findByDetallePicking_IdDetallePicking(Long idDetallePicking);
 

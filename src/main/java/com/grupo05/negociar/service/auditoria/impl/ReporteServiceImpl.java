@@ -31,8 +31,6 @@ public class ReporteServiceImpl implements ReporteService {
     public byte[] exportarExistenciasCsv() {
         List<Existencia> existencias = existenciaRepository.findAll();
         StringBuilder csv = new StringBuilder();
-
-        // Cabecera
         csv.append("ID,Codigo_Producto,Producto,Presentacion,Lote,Vencimiento,Ubicacion,Stock_Fisico,Stock_Reservado,Stock_Disponible\n");
 
         for (Existencia e : existencias) {
@@ -64,7 +62,6 @@ public class ReporteServiceImpl implements ReporteService {
         }
 
         StringBuilder csv = new StringBuilder();
-        // Cabecera
         csv.append("ID_Movimiento,Tipo,Fecha,Estado,Documento,Usuario,Producto,Lote,Ubicacion,Operacion,Cantidad\n");
 
         for (MovimientoInventario m : movimientos) {
@@ -95,7 +92,7 @@ public class ReporteServiceImpl implements ReporteService {
     private String sanitizarCsv(String valor) {
         if (valor == null) return "";
         String v = valor.trim();
-        // RF11: Neutralizar fórmulas (=, +, -, @)
+        // Neutralizar fórmulas (=, +, -, @)
         if (v.startsWith("=") || v.startsWith("+") || v.startsWith("-") || v.startsWith("@")) {
             v = "'" + v;
         }

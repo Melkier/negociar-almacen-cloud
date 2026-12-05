@@ -2,7 +2,7 @@ FROM prom/prometheus:v2.55.1 AS prom
 
 FROM grafana/grafana:11.3.0
 USER root
-RUN apk add --no-cache nginx curl ca-certificates python3
+RUN apk add --no-cache nginx ca-certificates python3
 COPY --from=prom /bin/prometheus /usr/local/bin/prometheus
 COPY --from=prom /bin/promtool /usr/local/bin/promtool
 

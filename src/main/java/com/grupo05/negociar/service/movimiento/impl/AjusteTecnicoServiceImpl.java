@@ -157,7 +157,6 @@ public class AjusteTecnicoServiceImpl implements AjusteTecnicoService {
             throw new ReglaNegocioException("No existe diferencia entre el conteo ingresado y el stock actual (" + stockAnterior + ")");
         }
 
-        // 1. Cabecera de movimiento tipo AJUSTE
         MovimientoInventario movimiento = new MovimientoInventario();
         movimiento.setTipoMovimiento(TipoMovimiento.AJUSTE);
         movimiento.setEstado(EstadoMovimiento.CONFIRMADO);
@@ -168,10 +167,8 @@ public class AjusteTecnicoServiceImpl implements AjusteTecnicoService {
 
         MovimientoInventario movimientoGuardado = movimientoInventarioRepository.save(movimiento);
 
-        // 2. Modificación de existencia con bloqueo
         existenciaService.modificarStockFisico(idExistencia, diferencia);
 
-        // 3. Detalle de movimiento
         DetalleMovimiento detalle = new DetalleMovimiento();
         detalle.setMovimiento(movimientoGuardado);
         detalle.setExistencia(existencia);
@@ -179,7 +176,6 @@ public class AjusteTecnicoServiceImpl implements AjusteTecnicoService {
         detalle.setCantidad(Math.abs(diferencia));
         detalleMovimientoRepository.save(detalle);
 
-        // 4. Registro de Ajuste Técnico
         AjusteTecnico ajuste = new AjusteTecnico();
         ajuste.setMovimiento(movimientoGuardado);
         ajuste.setUsuario(usuarioAutorizante);

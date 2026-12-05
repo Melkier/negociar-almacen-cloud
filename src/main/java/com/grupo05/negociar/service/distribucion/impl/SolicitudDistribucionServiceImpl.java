@@ -71,7 +71,6 @@ public class SolicitudDistribucionServiceImpl implements SolicitudDistribucionSe
 
         SolicitudDistribucion guardada = solicitudRepository.save(solicitud);
 
-        // RF18: Una sola línea por producto
         Set<Long> productosProcesados = new HashSet<>();
         List<DetalleSolicitud> detalles = new ArrayList<>();
 
@@ -109,7 +108,6 @@ public class SolicitudDistribucionServiceImpl implements SolicitudDistribucionSe
             throw new ReglaNegocioException("La solicitud ya se encuentra cancelada");
         }
 
-        // RF18: Liberar reservas activas y cancelar pickings asociados
         List<Picking> pickings = pickingRepository.findBySolicitud_IdSolicitud(idSolicitud);
         for (Picking picking : pickings) {
             if (picking.getEstado() != EstadoPicking.CONFIRMADO
@@ -123,7 +121,6 @@ public class SolicitudDistribucionServiceImpl implements SolicitudDistribucionSe
                             reserva.setFechaCierre(OffsetDateTime.now());
                             reservaInventarioRepository.save(reserva);
 
-                            // Descontar reservado en la existencia
                             existenciaService.modificarStockReservado(reserva.getExistencia().getIdExistencia(), -reserva.getCantidad());
                         }
                     }

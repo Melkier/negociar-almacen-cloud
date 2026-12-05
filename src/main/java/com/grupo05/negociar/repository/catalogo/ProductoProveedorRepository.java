@@ -12,7 +12,6 @@ public interface ProductoProveedorRepository extends JpaRepository<ProductoProve
 
     Optional<ProductoProveedor> findByProducto_IdProductoAndProveedor_IdProveedor(Long idProducto, Long idProveedor);
 
-    boolean existsByProducto_IdProductoAndProveedor_IdProveedor(Long idProducto, Long idProveedor);
 
     List<ProductoProveedor> findByProveedor_IdProveedorAndEstadoTrue(Long idProveedor);
 

@@ -92,7 +92,6 @@ public class LoteServiceImpl implements LoteService {
         lote.setEstado(estado);
         loteRepository.save(lote);
 
-        // Registro de auditoría
         AuditoriaEvento evento = new AuditoriaEvento();
         evento.setUsuario(usuario);
         evento.setEntidad("Lote");

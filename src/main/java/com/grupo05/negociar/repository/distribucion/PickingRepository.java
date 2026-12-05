@@ -26,9 +26,7 @@ public interface PickingRepository extends JpaRepository<Picking, Long> {
     })
     Optional<Picking> findById(Long id);
 
-    Optional<Picking> findByCodigoPicking(String codigoPicking);
 
-    boolean existsByCodigoPicking(String codigoPicking);
 
     List<Picking> findBySolicitud_IdSolicitud(Long idSolicitud);
 

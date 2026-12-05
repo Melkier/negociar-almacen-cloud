@@ -81,14 +81,10 @@ public class MovimientoServiceImpl implements MovimientoService {
                 .filter(asociacion -> Boolean.TRUE.equals(asociacion.getEstado()))
                 .orElseThrow(() -> new ReglaNegocioException("El proveedor no tiene una asociación activa con el producto"));
 
-        // RF05 & RF15: Validación y registro/obtención de lote
         Lote lote = loteService.registrarOObtener(idProducto, codigoLote, fechaFab, fechaVto, observacion);
-
-        // RF07: Obtener o crear existencia y actualizar stock atómicamente
         Existencia existencia = existenciaService.obtenerOCrear(idProducto, lote.getIdLote(), idUbicacion);
         existenciaService.modificarStockFisico(existencia.getIdExistencia(), cantidad);
 
-        // Cabecera de movimiento
         MovimientoInventario movimiento = new MovimientoInventario();
         movimiento.setTipoMovimiento(TipoMovimiento.ENTRADA);
         movimiento.setEstado(EstadoMovimiento.CONFIRMADO);
@@ -102,7 +98,6 @@ public class MovimientoServiceImpl implements MovimientoService {
 
         MovimientoInventario guardado = movimientoInventarioRepository.save(movimiento);
 
-        // Detalle de movimiento
         DetalleMovimiento detalle = new DetalleMovimiento();
         detalle.setMovimiento(guardado);
         detalle.setExistencia(existencia);
@@ -135,7 +130,6 @@ public class MovimientoServiceImpl implements MovimientoService {
         }
         validarProductoYUbicacion(idProducto, idUbicacion);
 
-        // RF06: Selección FEFO/FIFO de stock disponible libre
         List<Existencia> existenciasElegibles = existenciaRepository.findStockDisponibleFefoFifo(
                 idProducto, idUbicacion, com.grupo05.negociar.common.config.FechaNegocio.hoy());
 
@@ -170,7 +164,6 @@ public class MovimientoServiceImpl implements MovimientoService {
             long disponibleEnLote = existencia.getStockFisico() - existencia.getStockReservado();
             long aDescontar = Math.min(disponibleEnLote, pendientePorDescontar);
 
-            // Modificación atómica
             existenciaService.modificarStockFisico(existencia.getIdExistencia(), -aDescontar);
 
             DetalleMovimiento detalle = new DetalleMovimiento();

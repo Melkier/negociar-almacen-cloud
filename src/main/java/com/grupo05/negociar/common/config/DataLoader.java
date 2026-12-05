@@ -26,11 +26,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-/**
- * Carga de datos iniciales contextualizados en el negocio real de Negociar S.A.C.:
- * Importación y comercialización de insumos químicos, materias primas, reactivos de laboratorio
- * y productos médicos, con control estricto de trazabilidad por lote, vencimiento y ubicación.
- */
+/** Carga los roles base y, si demoData está activo, el catálogo inicial de demostración. */
 @Component
 @RequiredArgsConstructor
 public class DataLoader implements CommandLineRunner {
@@ -62,9 +58,6 @@ public class DataLoader implements CommandLineRunner {
             validarClaveInicial(adminPassword, "INITIAL_ADMIN_PASSWORD");
             validarClaveInicial(operatorPassword, "INITIAL_OPERATOR_PASSWORD");
 
-            // ----------------------------------------------------
-            // 1. ROLES Y USUARIOS
-            // ----------------------------------------------------
             Rol rolAdmin = new Rol();
             rolAdmin.setNombre("ADMIN");
             rolAdmin.setDescripcion("Administrador General del Sistema y Políticas de Almacén");
@@ -98,9 +91,6 @@ public class DataLoader implements CommandLineRunner {
                 return;
             }
 
-            // ----------------------------------------------------
-            // 2. LÍNEAS DE NEGOCIO (CATEGORÍAS DE NEGOCIAR S.A.C.)
-            // ----------------------------------------------------
             Categoria catQuimicos = new Categoria();
             catQuimicos.setNombre("QUIMICOS");
             catQuimicos.setDescripcion("Insumos químicos y solventes industriales de alta pureza");
@@ -125,9 +115,6 @@ public class DataLoader implements CommandLineRunner {
             catMedicos.setEstado(true);
             catMedicos = categoriaRepository.save(catMedicos);
 
-            // ----------------------------------------------------
-            // 3. UBICACIONES FÍSICAS (CONDICIONES DE ALMACENAMIENTO)
-            // ----------------------------------------------------
             Ubicacion uQuimicos = new Ubicacion();
             uQuimicos.setCodigo("ALM-QUI-01");
             uQuimicos.setNombre("Almacén Químicos - Zona Solventes Inflamables");
@@ -160,9 +147,6 @@ public class DataLoader implements CommandLineRunner {
             uMedicos.setEstado(true);
             uMedicos = ubicacionRepository.save(uMedicos);
 
-            // ----------------------------------------------------
-            // 4. PROVEEDORES DE NEGOCIAR S.A.C.
-            // ----------------------------------------------------
             Proveedor provMerck = new Proveedor();
             provMerck.setRuc("20100142831");
             provMerck.setRazonSocial("Merck Peruana S.A.");
@@ -190,9 +174,6 @@ public class DataLoader implements CommandLineRunner {
             provBD.setEstado(true);
             proveedorRepository.save(provBD);
 
-            // ----------------------------------------------------
-            // 5. PRODUCTOS CON IDENTIDAD Y UNIDAD DE MEDIDA
-            // ----------------------------------------------------
             Producto pAlcohol = new Producto();
             pAlcohol.setCodigo("QUI-101");
             pAlcohol.setNombre("Alcohol Isopropílico 99.8% Grado USP");
@@ -247,9 +228,6 @@ public class DataLoader implements CommandLineRunner {
             pGuantes.setEstado(true);
             pGuantes = productoRepository.save(pGuantes);
 
-            // ----------------------------------------------------
-            // 6. LOTES CON VENCIMIENTOS Y FECHAS DE CADUCIDAD
-            // ----------------------------------------------------
             for (Producto productoDemo : java.util.List.of(pAlcohol, pAcidoHcl, pEtanol, pResina, pJeringas, pGuantes)) {
                 for (Proveedor proveedorDemo : proveedorRepository.findByEstadoTrue()) {
                     var asociacion = new com.grupo05.negociar.model.entidades.catalogo.ProductoProveedor();
@@ -261,7 +239,6 @@ public class DataLoader implements CommandLineRunner {
             }
             LocalDate hoy = FechaNegocio.hoy();
 
-            // Lote de Alcohol Isopropílico vigente
             Lote lIsoVigente = new Lote();
             lIsoVigente.setProducto(pAlcohol);
             lIsoVigente.setCodigoLote("L-ISO-2601");
@@ -271,7 +248,6 @@ public class DataLoader implements CommandLineRunner {
             lIsoVigente.setEstado(true);
             lIsoVigente = loteRepository.save(lIsoVigente);
 
-            // Lote de Alcohol Isopropílico PRÓXIMO A VENCER (Para FEFO y Alertas)
             Lote lIsoPorVencer = new Lote();
             lIsoPorVencer.setProducto(pAlcohol);
             lIsoPorVencer.setCodigoLote("L-ISO-2508");
@@ -281,7 +257,6 @@ public class DataLoader implements CommandLineRunner {
             lIsoPorVencer.setEstado(true);
             lIsoPorVencer = loteRepository.save(lIsoPorVencer);
 
-            // Lote de Ácido Clorhídrico
             Lote lHcl = new Lote();
             lHcl.setProducto(pAcidoHcl);
             lHcl.setCodigoLote("L-HCL-26A");
@@ -291,7 +266,6 @@ public class DataLoader implements CommandLineRunner {
             lHcl.setEstado(true);
             lHcl = loteRepository.save(lHcl);
 
-            // Lote de Etanol en Cámara Fría
             Lote lEtanol = new Lote();
             lEtanol.setProducto(pEtanol);
             lEtanol.setCodigoLote("L-ETA-26B");
@@ -301,7 +275,6 @@ public class DataLoader implements CommandLineRunner {
             lEtanol.setEstado(true);
             lEtanol = loteRepository.save(lEtanol);
 
-            // Lote de Resina Epóxica
             Lote lResina = new Lote();
             lResina.setProducto(pResina);
             lResina.setCodigoLote("L-RES-2512");
@@ -311,7 +284,6 @@ public class DataLoader implements CommandLineRunner {
             lResina.setEstado(true);
             lResina = loteRepository.save(lResina);
 
-            // Lote de Jeringas vigentes
             Lote lJerVigente = new Lote();
             lJerVigente.setProducto(pJeringas);
             lJerVigente.setCodigoLote("L-JER-2601");
@@ -321,7 +293,6 @@ public class DataLoader implements CommandLineRunner {
             lJerVigente.setEstado(true);
             lJerVigente = loteRepository.save(lJerVigente);
 
-            // Lote de Jeringas PRÓXIMO A VENCER (Para Alertas de Caducidad)
             Lote lJerPorVencer = new Lote();
             lJerPorVencer.setProducto(pJeringas);
             lJerPorVencer.setCodigoLote("L-JER-2505");
@@ -331,7 +302,6 @@ public class DataLoader implements CommandLineRunner {
             lJerPorVencer.setEstado(true);
             lJerPorVencer = loteRepository.save(lJerPorVencer);
 
-            // Lote de Guantes
             Lote lGuantes = new Lote();
             lGuantes.setProducto(pGuantes);
             lGuantes.setCodigoLote("L-GUA-2602");
@@ -341,9 +311,6 @@ public class DataLoader implements CommandLineRunner {
             lGuantes.setEstado(true);
             lGuantes = loteRepository.save(lGuantes);
 
-            // ----------------------------------------------------
-            // 7. EXISTENCIAS VINCULANDO LOTE + UBICACIÓN + PRODUCTO
-            // ----------------------------------------------------
             OffsetDateTime ahora = OffsetDateTime.now();
 
             crearExistencia(pAlcohol, lIsoPorVencer, uQuimicos, 15L, 0L, ahora);

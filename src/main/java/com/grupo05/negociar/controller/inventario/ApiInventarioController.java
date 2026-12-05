@@ -1,6 +1,5 @@
 package com.grupo05.negociar.controller.inventario;
 
-import com.grupo05.negociar.model.entidades.inventario.Existencia;
 import com.grupo05.negociar.repository.inventario.ExistenciaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

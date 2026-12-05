@@ -16,7 +16,6 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
 
     Optional<Lote> findByProducto_IdProductoAndCodigoLote(Long idProducto, String codigoLote);
 
-    boolean existsByProducto_IdProductoAndCodigoLote(Long idProducto, String codigoLote);
 
     boolean existsByProducto_IdProducto(Long idProducto);
 

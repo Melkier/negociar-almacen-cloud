@@ -13,5 +13,4 @@ public interface DetallePickingRepository extends JpaRepository<DetallePicking, 
 
     List<DetallePicking> findByDetalleSolicitud_IdDetalleSolicitud(Long idDetalleSolicitud);
 
-    List<DetallePicking> findByExistencia_IdExistencia(Long idExistencia);
 }

@@ -50,7 +50,7 @@ public class AuditoriaServiceImpl implements AuditoriaService {
 
     private String sanitizar(String json) {
         if (json == null) return null;
-        // RF13: Evitar almacenar contraseñas o tokens en auditoría
+        // Evitar guardar contraseñas o tokens en la auditoría
         return json.replaceAll("(?i)\"password\"\\s*:\\s*\"[^\"]*\"", "\"password\":\"***\"")
                    .replaceAll("(?i)\"token\"\\s*:\\s*\"[^\"]*\"", "\"token\":\"***\"");
     }

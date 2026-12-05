@@ -68,7 +68,7 @@ public class ProductoServiceImpl implements ProductoService {
             existente.setCodigo(nuevoCodigo);
         }
 
-        // RF01: Con historial de lotes/movimientos no se puede cambiar la unidad de presentación
+        // Con historial de lotes/movimientos no se puede cambiar la unidad de presentación
         String nuevaPresentacion = producto.getUnidadPresentacion().trim();
         if (!nuevaPresentacion.equalsIgnoreCase(existente.getUnidadPresentacion())) {
             boolean tieneHistorial = loteRepository.existsByProducto_IdProducto(id);

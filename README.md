@@ -1,4 +1,4 @@
-# NEGOCIAR · Almacén y distribución
+# NEGOCIAR - Almacén y distribución
 
 Sistema para gestionar productos, proveedores, lotes, existencias y movimientos de almacén. Incluye solicitudes de distribución, picking, despacho con camiones, ajustes de inventario, usuarios y reportes.
 

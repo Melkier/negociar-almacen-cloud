@@ -72,7 +72,7 @@ public class UbicacionServiceImpl implements UbicacionService {
     public void desactivar(Long id) {
         Ubicacion ubicacion = obtenerConBloqueo(id);
 
-        // RF04: No desactivar con saldo físico o reservas activas
+        // No desactivar con saldo físico o reservas activas
         if (existenciaRepository.existsByUbicacion_IdUbicacionAndStockFisicoGreaterThan(id, 0L)) {
             throw new ReglaNegocioException("No se puede desactivar la ubicación porque tiene existencias con saldo físico");
         }
