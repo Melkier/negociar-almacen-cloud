@@ -15,9 +15,20 @@ jobs:
           APP_URL: ${{ vars.CLOUD_HEALTH_URL }}
           MON_URL: ${{ vars.MONITOR_HEALTH_URL }}
         run: |
+          set -u
+          FAIL=0
+          ping_endpoint() {
+            local label="$1"
+            local url="$2"
+            if ! curl -fsS --connect-timeout 15 --max-time 90 --retry 2 --retry-delay 5 --retry-all-errors "$url"; then
+              echo "ERROR: $label no respondio a tiempo ($url)" >&2
+              FAIL=1
+            fi
+          }
           if [ -n "${APP_URL:-}" ]; then
-            curl -fsS --max-time 25 "$APP_URL"
+            ping_endpoint "negociar-web" "$APP_URL"
           fi
           if [ -n "${MON_URL:-}" ]; then
-            curl -fsS --max-time 25 "$MON_URL"
+            ping_endpoint "negociar-monitor" "$MON_URL"
           fi
+          exit "$FAIL"

@@ -73,4 +73,14 @@ GF_SECURITY_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}" \
 GF_SECURITY_ADMIN_PASSWORD="$GRAFANA_ADMIN_PASSWORD" \
 /run.sh &
 
+i=0
+while [ "$i" -lt 30 ]; do
+    if curl -fsS --max-time 2 http://127.0.0.1:3000/api/health >/dev/null 2>&1 \
+        && curl -fsS --max-time 2 http://127.0.0.1:9090/prometheus/-/ready >/dev/null 2>&1; then
+        break
+    fi
+    i=$((i + 1))
+    sleep 1
+done
+
 exec nginx -c /tmp/nginx.conf -g "daemon off;"
