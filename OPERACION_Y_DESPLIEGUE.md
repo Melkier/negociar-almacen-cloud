@@ -36,15 +36,17 @@ Respalda la base y verifica en una copia que el esquema existente coincide con V
 
 `db/manual` conserva scripts incrementales de referencia. Para una instalación nueva usa únicamente `db/migration`; no combines ambos recorridos sobre la misma base.
 
-## Publicación, observabilidad, HA y verificación
+## Despliegue y monitoreo
 
-### Entorno Cloud Activo (Render + GitHub Actions)
+### Render
 
 - **Cuenta Render 1 (Aplicación y Datos):** `render.yaml` despliega `negociar-db` (PostgreSQL 17) y `negociar-web` (`https://negociar-web.onrender.com/login`, healthcheck `/actuator/health`, métricas `/actuator/prometheus`).
 - **Cuenta Render 2 (Monitoreo):** `infra/monitoring-cloud/render.yaml` (`infra/monitoring-cloud/Dockerfile`) despliega `negociar-monitor` (`https://negociar-monitor.onrender.com/`) con NGINX + Grafana 11.3.0 (`/`) + Prometheus v2.55.1 (`/prometheus/`, scrape HTTPS cada 15s a `negociar-web.onrender.com` y reglas `MON01`–`MON07`).
-- **Keep-Alive y Backups DRP en la Nube:** `.github/workflows/keepalive.yml` mantiene activos los servicios mediante `CLOUD_HEALTH_URL` y `MONITOR_HEALTH_URL`, y `.github/workflows/backup-cloud.yml` ejecuta `pg_dump` desde `CLOUD_DB_EXTERNAL_URL`, valida `.sha256`, prueba la restauración en PostgreSQL 17 aislado midiendo RTO y conserva el respaldo 30 días en GitHub Actions Artifacts.
+Las direcciones anteriores corresponden a la instalación documentada. Revisa los paneles del proveedor y los resultados de Actions para conocer su estado. El archivo de despliegue configura una instancia de la aplicación; las dos réplicas descritas abajo pertenecen a Docker Compose.
 
-### Docker Compose con Alta Disponibilidad y Monitoreo
+Los archivos de Render incluyen claves de demostración. Sustitúyelas en una instalación propia y desactiva `APP_SEED_DEMO_DATA` si no necesitas los catálogos de ejemplo.
+
+### Docker Compose
 
 `docker-compose.yml` orquesta la topología completa en red privada `negociar_net`:
 - `postgres`: PostgreSQL 17 con volumen persistente `pgdata` y healthcheck `pg_isready`.
@@ -53,15 +55,42 @@ Respalda la base y verifica en una copia que el esquema existente coincide con V
 - `prometheus`: recolección cada 15s de `/actuator/prometheus` de ambas réplicas y reglas `MON01–MON07` (`infra/monitoring/alert_rules.yml`).
 - `grafana`: datasource Prometheus y dashboard aprovisionado automáticamente (`infra/monitoring/grafana/dashboards/negociar-overview.json`) en el puerto `3000`.
 
-### Logging estructurado y trazabilidad
+Ambas réplicas comparten una sola base PostgreSQL. Esta configuración permite repartir solicitudes, pero la base y el host siguen siendo puntos únicos de fallo. La afinidad de NGINX no replica las sesiones entre instancias.
+
+### Registros y métricas
 
 Spring Boot 4 emite logs estructurados JSON formato ECS en consola y en `logs/negociar.log` (configurado con `logging.structured.format.*=ecs`), correlacionados con `RequestCorrelationFilter` mediante `X-Request-Id` y campos MDC (`requestId`, `traceId`). `NegociarMetrics` registra contadores Micrometer para logins JWT (`negociar.auth.login.total`), movimientos confirmados (`negociar.movimientos.total`), ajustes (`negociar.ajustes.total`) y pickings despachados (`negociar.pickings.despachados.total`).
 
-### Respaldos 3-2-1 y prueba de recuperación DRP
+## Respaldos y recuperación
 
-- Respaldo automatizado (`scripts/backup-321.sh` / `scripts/backup-321.ps1`): ejecuta `pg_dump -Fc`, genera `.sha256`, replica a almacenamiento local + secundario/offsite (y S3 opcional vía `BACKUP_OFFSITE_S3_URI`) y aplica rotación de 7 días.
-- Verificación DRP (`scripts/restore-verify.sh` / `scripts/restore-verify.ps1`): valida `.sha256`, restaura en una base aislada `negociar_restore_test`, verifica conteos e invariantes de stock y mide el RTO real en segundos.
+`scripts/backup-321.sh` y `scripts/backup-321.ps1` generan un respaldo PostgreSQL en formato personalizado y su checksum SHA-256. Guardan copias en `backups/local` y `backups/offsite`, con retención predeterminada de siete días. La copia a S3 requiere `BACKUP_OFFSITE_S3_URI` y AWS CLI configurado. Dos carpetas en el mismo disco no constituyen por sí solas una estrategia 3-2-1: hace falta almacenamiento independiente y una copia fuera del sitio.
 
-### CI/CD y alcance de las pruebas
+Desde la raíz del repositorio, en Bash:
+
+```sh
+bash scripts/backup-321.sh
+bash scripts/restore-verify.sh backups/local/negociar_FECHA.dump
+```
+
+En Windows, los equivalentes son `scripts/backup-321.ps1` y `scripts/restore-verify.ps1 -DumpFile RUTA`. Necesitas el contenedor `negociar-postgres` activo o las herramientas cliente de PostgreSQL y una conexión configurada.
+
+La prueba de restauración usa la base temporal `negociar_restore_test`, que elimina y vuelve a crear. Comprueba el checksum cuando está disponible, muestra conteos y saldos inválidos y registra el tiempo de recuperación en segundos (RTO). Revisa esos resultados antes de dar por válido el respaldo; no uses ese nombre para una base con datos que deban conservarse.
+
+## GitHub Actions
+
+Configura estas variables y secretos en el repositorio:
+
+| Tipo | Nombre | Uso |
+| --- | --- | --- |
+| Variable | `CLOUD_HEALTH_URL` | URL completa del estado de la aplicación |
+| Variable | `MONITOR_HEALTH_URL` | URL completa del estado del monitoreo, por ejemplo `https://negociar-monitor.onrender.com/healthz` |
+| Secreto | `CLOUD_DB_EXTERNAL_URL` | URI externa de PostgreSQL para el respaldo en la nube |
+| Secreto opcional | `RENDER_DEPLOY_HOOK_URL` | Webhook de despliegue de Render |
+
+`keepalive.yml` consulta los endpoints cada diez minutos cuando las variables están definidas. Las ejecuciones programadas dependen de GitHub Actions; no garantizan disponibilidad continua.
+
+`backup-cloud.yml` programa un respaldo diario a las 04:00 UTC y permite ejecución manual. Exporta el esquema `inventario`, valida el archivo, restaura en PostgreSQL 17 aislado y comprueba conteos y saldos de stock. Conserva el respaldo y el informe durante 30 días como artefactos de Actions. La comprobación exige al menos dos usuarios, un producto y una existencia; una base sin esos datos no la supera.
+
+### Compilación, pruebas y publicación
 
 `.github/workflows/verify.yml` ejecuta pruebas automatizadas sobre H2 y PostgreSQL 17 desde base vacía (Flyway V1–V4), validación de `docker compose config -q`, detección de secretos (Gitleaks), revisión de dependencias en PR y el job `docker-cd` que construye y publica la imagen en `ghcr.io` al hacer `push` en `main` (más webhook opcional `RENDER_DEPLOY_HOOK_URL`). La suite automatizada verifica seguridad, observabilidad, inventario, distribución, CSV, ajustes e idempotencia sobre datos sintéticos; la validación de contenedores en ejecución y métricas de producción requiere levantar el stack Docker/PostgreSQL en un host con Docker Engine.

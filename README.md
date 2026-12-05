@@ -1,28 +1,49 @@
-# NEGOCIAR Almacén y Distribución
+# NEGOCIAR · Almacén y distribución
 
-Aplicación Java 21, Spring Boot 4.1.1 y PostgreSQL 17 con Alta Disponibilidad (NGINX + 2 réplicas), Observabilidad (Actuator + Prometheus + Grafana + logs JSON ECS con `X-Request-Id`), respaldos 3-2-1 automatizados y CI/CD en GitHub Actions (`ghcr.io`).
+Sistema para gestionar productos, proveedores, lotes, existencias y movimientos de almacén. Incluye solicitudes de distribución, picking, despacho con camiones, ajustes de inventario, usuarios y reportes.
 
-## Despliegue en la Nube (Activo)
+La aplicación usa Java 21, Spring Boot 4.1.1, Thymeleaf y PostgreSQL 17. Las migraciones de la base se aplican con Flyway.
 
-- **Aplicación Web y API REST (`negociar-web` en Render Free):** https://negociar-web.onrender.com/login
-  - Healthcheck: https://negociar-web.onrender.com/actuator/health
-  - Métricas Actuator/Prometheus: https://negociar-web.onrender.com/actuator/prometheus
-  - Credenciales de demostración: `admin@negociar.com` / `Admin#Negociar2026!` y `almacen@negociar.com` / `Operador#Neg2026!`
-- **Monitoreo Web (`negociar-monitor` en segunda cuenta Render Free):**
-  - **Grafana (`admin` / `Negociar#Grafana2026!`):** https://negociar-monitor.onrender.com/
-  - **Prometheus Targets y Alertas (`MON01`–`MON07`):** https://negociar-monitor.onrender.com/prometheus/targets y https://negociar-monitor.onrender.com/prometheus/alerts
-- **Automatización en GitHub Actions:**
-  - `.github/workflows/verify.yml`: pruebas H2 + PostgreSQL 17, Gitleaks y publicación Docker en `ghcr.io`.
-  - `.github/workflows/keepalive.yml`: ping periódico de disponibilidad hacia `CLOUD_HEALTH_URL` y `MONITOR_HEALTH_URL`.
-  - `.github/workflows/backup-cloud.yml`: respaldo `pg_dump` de `negociar-db`, checksum SHA-256, restauración verificada DRP en PostgreSQL 17 y almacenamiento en Artifacts.
+## Ejecutar con Docker
 
-## Despliegue rápido con Docker Compose
+Necesitas Docker Engine con Docker Compose.
 
-1. Copia `.env.example` a `.env` y define contraseñas y `JWT_SECRET` reales.
-2. Ejecuta `docker compose up -d --build`.
-3. Accesos locales:
-   - Aplicación vía balanceador NGINX (`app1`/`app2`): `http://localhost:8080`
-   - Prometheus y reglas de alerta: `http://localhost:9090`
-   - Grafana (dashboard `NEGOCIAR - Salud, Rendimiento y Negocio`): `http://localhost:3000`
+1. Copia `.env.example` a `.env` y reemplaza las contraseñas y `JWT_SECRET`.
+2. Ejecuta `docker compose up -d --build` desde la raíz del repositorio.
+3. Abre [el inicio de sesión](http://localhost:8080/login).
 
-Consulta [operación y despliegue](OPERACION_Y_DESPLIEGUE.md) para reglas funcionales, respaldo/restauración DRP y pipeline CI/CD.
+En una base vacía se crean `admin@negociar.com` y `almacen@negociar.com` con las claves indicadas en `INITIAL_ADMIN_PASSWORD` e `INITIAL_OPERATOR_PASSWORD`. Los datos de demostración se habilitan aparte con `APP_SEED_DEMO_DATA=true`.
+
+Compose incluye PostgreSQL, dos instancias de la aplicación detrás de NGINX, [Prometheus](http://localhost:9090) y [Grafana](http://localhost:3000). Los datos de PostgreSQL se guardan en el volumen `pgdata`.
+
+## Compilar y ejecutar sin Docker
+
+Necesitas un JDK 21 y una base PostgreSQL preparada para la aplicación. Define `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` y `JWT_SECRET`; para el primer arranque, define también las dos claves iniciales.
+
+```sh
+./mvnw verify
+java -jar target/negociar-0.0.1-SNAPSHOT.jar
+```
+
+En Windows usa `.\mvnw.cmd verify`. Las pruebas usan H2 por defecto; la aplicación usa PostgreSQL.
+
+## Despliegue en Render
+
+La configuración de la aplicación y la base está en [render.yaml](render.yaml). El servicio de monitoreo tiene su propio [archivo de despliegue](infra/monitoring-cloud/render.yaml).
+
+Direcciones documentadas para esta instalación:
+
+| Servicio | Dirección |
+| --- | --- |
+| Aplicación | https://negociar-web.onrender.com/login |
+| Estado de la aplicación | https://negociar-web.onrender.com/actuator/health |
+| Métricas | https://negociar-web.onrender.com/actuator/prometheus |
+| Grafana | https://negociar-monitor.onrender.com/ |
+| Destinos de Prometheus | https://negociar-monitor.onrender.com/prometheus/targets |
+| Alertas | https://negociar-monitor.onrender.com/prometheus/alerts |
+
+Las claves de demostración de esta configuración figuran en los archivos de Render. Cámbialas para una instalación propia. La disponibilidad depende del despliegue y del plan contratado.
+
+## Operación y mantenimiento
+
+Consulta [OPERACION_Y_DESPLIEGUE.md](OPERACION_Y_DESPLIEGUE.md) para permisos, reglas de inventario, migraciones, configuración de GitHub Actions y procedimientos de respaldo y recuperación.
