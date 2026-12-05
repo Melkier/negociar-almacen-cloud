@@ -421,13 +421,16 @@ class WebSecurityTest {
         if (producto.getPesoUnitarioKg() == null
                 || producto.getPesoUnitarioKg().compareTo(BigDecimal.ZERO) <= 0) {
             producto.setPesoUnitarioKg(BigDecimal.ONE);
-            productoRepository.save(producto);
+            producto = productoRepository.save(producto);
         }
+        BigDecimal pesoEsperado = producto.getPesoUnitarioKg()
+                .multiply(new BigDecimal("2"))
+                .setScale(3, java.math.RoundingMode.HALF_UP);
         String sufijo = UUID.randomUUID().toString().substring(0, 8);
         Camion camion = new Camion();
         camion.setCodigo("TEST-" + sufijo);
         camion.setPlaca("TST-" + sufijo);
-        camion.setCapacidadCargaKg(new BigDecimal("1000.000"));
+        camion.setCapacidadCargaKg(pesoEsperado.max(new BigDecimal("1000.000")));
         camion = camionService.registrar(camion);
 
         SolicitudDistribucion solicitud = solicitudService.registrar(
@@ -545,7 +548,7 @@ class WebSecurityTest {
                 .andExpect(status().is3xxRedirection());
         Picking despachoConfirmado = pickingRepository.findById(picking.getIdPicking()).orElseThrow();
         assertEquals(EstadoPicking.CONFIRMADO, despachoConfirmado.getEstado());
-        assertEquals(0, despachoConfirmado.getPesoTotalKg().compareTo(new BigDecimal("2.000")));
+        assertEquals(0, despachoConfirmado.getPesoTotalKg().compareTo(pesoEsperado));
         assertEquals("Av. Destino de prueba 123", despachoConfirmado.getDireccionDespacho());
         mockMvc.perform(get("/pickings").session(session))
                 .andExpect(status().isOk())
@@ -555,7 +558,7 @@ class WebSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("CONFIRMADO")))
                 .andExpect(content().string(containsString(camion.getPlaca())))
-                .andExpect(content().string(containsString("2.000 kg")))
+                .andExpect(content().string(containsString(pesoEsperado + " kg")))
                 .andExpect(content().string(containsString("Av. Destino de prueba 123")));
     }
 

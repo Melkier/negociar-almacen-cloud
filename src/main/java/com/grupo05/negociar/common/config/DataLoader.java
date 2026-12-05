@@ -1,6 +1,7 @@
 package com.grupo05.negociar.common.config;
 
 import com.grupo05.negociar.common.exception.ReglaNegocioException;
+import com.grupo05.negociar.model.entidades.catalogo.Camion;
 import com.grupo05.negociar.model.entidades.catalogo.Categoria;
 import com.grupo05.negociar.model.entidades.catalogo.Producto;
 import com.grupo05.negociar.model.entidades.catalogo.Proveedor;
@@ -9,6 +10,7 @@ import com.grupo05.negociar.model.entidades.inventario.Existencia;
 import com.grupo05.negociar.model.entidades.inventario.Lote;
 import com.grupo05.negociar.model.entidades.seguridad.Rol;
 import com.grupo05.negociar.model.entidades.seguridad.Usuario;
+import com.grupo05.negociar.repository.catalogo.CamionRepository;
 import com.grupo05.negociar.repository.catalogo.CategoriaRepository;
 import com.grupo05.negociar.repository.catalogo.ProductoRepository;
 import com.grupo05.negociar.repository.catalogo.ProveedorRepository;
@@ -23,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
@@ -44,6 +47,7 @@ public class DataLoader implements CommandLineRunner {
     private final UsuarioService usuarioService;
     private final PasswordPolicy passwordPolicy;
     private final CategoriaRepository categoriaRepository;
+    private final CamionRepository camionRepository;
     private final ProductoRepository productoRepository;
     private final UbicacionRepository ubicacionRepository;
     private final ProveedorRepository proveedorRepository;
@@ -179,6 +183,7 @@ public class DataLoader implements CommandLineRunner {
             pAlcohol.setNombre("Alcohol Isopropílico 99.8% Grado USP");
             pAlcohol.setCategoria(catQuimicos);
             pAlcohol.setUnidadPresentacion("CILINDRO 200L");
+            pAlcohol.setPesoUnitarioKg(new BigDecimal("165.000"));
             pAlcohol.setStockMinimo(10);
             pAlcohol.setEstado(true);
             pAlcohol = productoRepository.save(pAlcohol);
@@ -188,6 +193,7 @@ public class DataLoader implements CommandLineRunner {
             pAcidoHcl.setNombre("Ácido Clorhídrico 37% p.a. Reactivo ACS");
             pAcidoHcl.setCategoria(catLaboratorio);
             pAcidoHcl.setUnidadPresentacion("FRASCO 1L");
+            pAcidoHcl.setPesoUnitarioKg(new BigDecimal("1.200"));
             pAcidoHcl.setStockMinimo(20);
             pAcidoHcl.setEstado(true);
             pAcidoHcl = productoRepository.save(pAcidoHcl);
@@ -197,6 +203,7 @@ public class DataLoader implements CommandLineRunner {
             pEtanol.setNombre("Etanol Absoluto 99.5% p.a. para Análisis");
             pEtanol.setCategoria(catLaboratorio);
             pEtanol.setUnidadPresentacion("FRASCO 2.5L");
+            pEtanol.setPesoUnitarioKg(new BigDecimal("2.100"));
             pEtanol.setStockMinimo(15);
             pEtanol.setEstado(true);
             pEtanol = productoRepository.save(pEtanol);
@@ -206,6 +213,7 @@ public class DataLoader implements CommandLineRunner {
             pResina.setNombre("Resina Epóxica Bisfenol A Líquida");
             pResina.setCategoria(catEspecialidades);
             pResina.setUnidadPresentacion("TAMBOR 25KG");
+            pResina.setPesoUnitarioKg(new BigDecimal("25.500"));
             pResina.setStockMinimo(8);
             pResina.setEstado(true);
             pResina = productoRepository.save(pResina);
@@ -215,6 +223,7 @@ public class DataLoader implements CommandLineRunner {
             pJeringas.setNombre("Jeringas Descartables 10ml con Aguja Estéril");
             pJeringas.setCategoria(catMedicos);
             pJeringas.setUnidadPresentacion("CAJA X 100");
+            pJeringas.setPesoUnitarioKg(new BigDecimal("1.500"));
             pJeringas.setStockMinimo(30);
             pJeringas.setEstado(true);
             pJeringas = productoRepository.save(pJeringas);
@@ -224,9 +233,20 @@ public class DataLoader implements CommandLineRunner {
             pGuantes.setNombre("Guantes Quirúrgicos de Nitrilo Talla M");
             pGuantes.setCategoria(catMedicos);
             pGuantes.setUnidadPresentacion("CAJA X 100");
+            pGuantes.setPesoUnitarioKg(new BigDecimal("0.850"));
             pGuantes.setStockMinimo(25);
             pGuantes.setEstado(true);
             pGuantes = productoRepository.save(pGuantes);
+
+            if (camionRepository.count() == 0) {
+                Camion camionDemo = new Camion();
+                camionDemo.setCodigo("CAM-01");
+                camionDemo.setPlaca("ABC-123");
+                camionDemo.setDescripcion("Furgón cerrado para distribución química y médica");
+                camionDemo.setCapacidadCargaKg(new BigDecimal("2500.000"));
+                camionDemo.setEstado(true);
+                camionRepository.save(camionDemo);
+            }
 
             for (Producto productoDemo : java.util.List.of(pAlcohol, pAcidoHcl, pEtanol, pResina, pJeringas, pGuantes)) {
                 for (Proveedor proveedorDemo : proveedorRepository.findByEstadoTrue()) {
