@@ -55,10 +55,10 @@ def compose(*args):
 
 def failover():
     # Sólo se ejecuta en un runner desechable, sin credenciales productivas.
-    password = "Qa!" + secrets.token_urlsafe(24)
+    password = "Qa!7" + secrets.token_urlsafe(24)
     os.environ.update(POSTGRES_PASSWORD=secrets.token_urlsafe(32), JWT_SECRET=secrets.token_urlsafe(48),
                       METRICS_SCRAPE_TOKEN=secrets.token_urlsafe(32), GRAFANA_ADMIN_PASSWORD=secrets.token_urlsafe(32),
-                      INITIAL_ADMIN_PASSWORD=password, INITIAL_OPERATOR_PASSWORD="Op!" + secrets.token_urlsafe(24),
+                      INITIAL_ADMIN_PASSWORD=password, INITIAL_OPERATOR_PASSWORD="Op!7" + secrets.token_urlsafe(24),
                       SESSION_COOKIE_SECURE="false")
     try:
         compose("up", "-d", "--build", "--wait", "--wait-timeout", "300", "nginx")
@@ -93,7 +93,7 @@ def recovery(artifact):
         raise ValueError("El respaldo indica una fecha futura")
     database = os.environ["RESTORE_DATABASE_URL"]
     report = cloud_database.restore(artifact, database)
-    # La compilación se realiza antes del inicio del ensayo, como imagen preparada del DRP.
+    # El destino es únicamente el PostgreSQL aislado declarado por el workflow.
     environment = dict(os.environ, DB_URL="jdbc:postgresql://127.0.0.1:5432/negociar_recovery",
                        DB_USERNAME="postgres", DB_PASSWORD="recovery-isolated-check",
                        JWT_SECRET=secrets.token_urlsafe(48), METRICS_SCRAPE_TOKEN=secrets.token_urlsafe(32),
