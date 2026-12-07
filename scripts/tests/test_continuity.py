@@ -1,4 +1,5 @@
 import sys
+import io
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -8,6 +9,12 @@ import check_continuity as continuity
 
 
 class ContinuityChecks(unittest.TestCase):
+    def test_actuator_vendor_json_is_decoded(self):
+        response = io.BytesIO(b'{"status":"UP"}')
+        response.headers = {"Content-Type": "application/vnd.spring-boot.actuator.v3+json"}
+        with patch.object(continuity, "urlopen", return_value=response):
+            self.assertEqual({"status": "UP"}, continuity.request("/actuator/health"))
+
     def test_old_instance_cannot_pass_failover_check(self):
         replies = [{"status": "UP"}, {"app": {"instance": "negociar-app1"}}]
         with patch.object(continuity, "request", side_effect=replies), \

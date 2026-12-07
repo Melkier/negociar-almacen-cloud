@@ -21,8 +21,8 @@ def request(path, data=None, token=None):
         headers["Authorization"] = "Bearer " + token
     body = json.dumps(data).encode() if data is not None else None
     with urlopen(Request("http://127.0.0.1:8080" + path, data=body, headers=headers), timeout=10) as response:
-        content = response.read()
-        return json.loads(content) if "application/json" in response.headers.get("Content-Type", "") else content.decode()
+        # Actuator utiliza application/vnd.spring-boot.actuator.v3+json.
+        return json.load(response)
 
 
 def ready(expected_instance=None, timeout=240):
@@ -83,8 +83,7 @@ def failover():
 
 
 def recovery(artifact):
-    started = time.monotonic()
-    beginning = datetime.now(timezone.utc)
+    beginning = datetime.fromisoformat(os.environ["RECOVERY_STARTED_UTC"])
     match = re.fullmatch(r"negociar-db-(\d{8}_\d{6}Z)\.sql\.gz\.gpg", artifact.name)
     if not match:
         raise ValueError("El archivo no identifica la fecha del respaldo cloud")
@@ -109,8 +108,8 @@ def recovery(artifact):
         subprocess.run(command, env=environment, check=True, stdout=subprocess.DEVNULL)
         ready("recuperacion-aislada")
         count = authenticated_check(os.environ["RECOVERY_ADMIN_EMAIL"], os.environ["RECOVERY_ADMIN_PASSWORD"])
-        elapsed = round(time.monotonic() - started, 3)
-        report.update(alcance="Ensayo aislado en Actions: SHA-256, descifrado, SQL, arranque, login y consulta; imagen ya preparada",
+        elapsed = round((datetime.now(timezone.utc) - beginning).total_seconds(), 3)
+        report.update(alcance="Ensayo aislado en Actions: descarga, imagen, SHA-256, descifrado, SQL, arranque, login y consulta",
                       inicio_utc=beginning.isoformat(), servicio_aceptado_utc=datetime.now(timezone.utc).isoformat(),
                       recuperacion_servicio_segundos=elapsed, objetivo_rto_segundos=14400,
                       cumple_rto_ensayo=elapsed <= 14400, login_y_consulta_inventario=True, filas_inventario=count,
