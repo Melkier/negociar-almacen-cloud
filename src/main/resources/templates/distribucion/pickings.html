@@ -118,6 +118,7 @@
                                         <th>Solicitud asociada</th>
                                         <th>Responsable</th>
                                         <th>Fecha de inicio</th>
+                                        <th>Camión</th>
                                         <th>Estado</th>
                                         <th class="col-actions">Acción</th>
                                     </tr>
@@ -131,11 +132,15 @@
                                         </td>
                                         <td class="cell-secondary" th:text="${pk.responsable != null ? pk.responsable : '-'}">Responsable</td>
                                         <td class="cell-secondary" th:text="${#temporals.format(pk.fechaInicio, 'dd/MM/yyyy, HH:mm')}">01/01/2026</td>
-                                        <td><span class="badge badge-info">LISTO PARA DESPACHO</span></td>
+                                        <td class="cell-secondary" th:text="${pk.camion != null ? pk.camion.codigo + ' / ' + pk.camion.placa : 'Sin asignar'}">Sin asignar</td>
+                                        <td>
+                                            <span th:if="${pk.camion == null}" class="badge badge-warning">PENDIENTE DE CAMIÓN</span>
+                                            <span th:if="${pk.camion != null and pk.camion.estado == true}" class="badge badge-info">CAMIÓN ASIGNADO</span>
+                                            <span th:if="${pk.camion != null and pk.camion.estado != true}" class="badge badge-warning">CAMIÓN INACTIVO</span>
+                                        </td>
                                         <td class="col-actions">
-                                            <a th:href="@{/pickings/{id}(id=${pk.idPicking})}" class="btn btn-success btn-sm">
-                                                <span th:text="${esAlmacenero ? 'Despachar' : 'Ver despacho'}">Despachar</span>
-                                            </a>
+                                            <a th:href="@{/pickings/{id}(id=${pk.idPicking})}" class="btn btn-primary btn-sm"
+                                               th:text="${esAdmin ? (pk.camion == null ? 'Asignar camión' : 'Ver o cambiar camión') : 'Ver despacho'}">Ver despacho</a>
                                             <button th:if="${esAdmin}"
                                                     class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
                                                     th:data-bs-target="'#modalAsignarDespacho-' + ${pk.idPicking}" type="button">Asignar</button>
@@ -169,7 +174,7 @@
                                         </td>
                                     </tr>
                                     <tr th:if="${#lists.isEmpty(despachosPendientes)}">
-                                        <td colspan="6" class="text-center py-4 text-muted">
+                                        <td colspan="7" class="text-center py-4 text-muted">
                                             No hay pickings completados pendientes de despacho.
                                         </td>
                                     </tr>

@@ -18,7 +18,9 @@ public interface PickingService {
 
     void completarPicking(Long idPicking, boolean permitirParcial);
 
-    void confirmarDespacho(Long idPicking, Long idUsuario, String direccionDespacho, Long idCamion);
+    void asignarCamion(Long idPicking, Long idCamion);
+
+    void confirmarDespacho(Long idPicking, Long idUsuario, String direccionDespacho, Long idCamionConfirmado);
 
     BigDecimal calcularPesoDespacho(Long idPicking);
 

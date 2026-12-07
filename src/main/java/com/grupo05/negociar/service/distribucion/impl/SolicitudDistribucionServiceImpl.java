@@ -58,7 +58,7 @@ public class SolicitudDistribucionServiceImpl implements SolicitudDistribucionSe
 
         String codigo = (solicitud.getCodigoSolicitud() != null && !solicitud.getCodigoSolicitud().trim().isEmpty())
                 ? solicitud.getCodigoSolicitud().trim().toUpperCase()
-                : "SOL-" + System.currentTimeMillis();
+                : com.grupo05.negociar.common.config.CodigoOperacion.nuevo("SOL-");
 
         if (solicitudRepository.existsByCodigoSolicitud(codigo)) {
             throw new ReglaNegocioException("El código de solicitud " + codigo + " ya existe");

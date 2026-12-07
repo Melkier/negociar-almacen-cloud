@@ -55,6 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = {
@@ -404,7 +405,7 @@ class WebSecurityTest {
     }
 
     @Test
-    void warehouseMustCompletePickingBeforeDispatchAndCannotCompletePartialRequest() throws Exception {
+    void warehouseCompletesPickingAndDispatchesWithTruckAssignedByAdmin() throws Exception {
         Usuario operador = usuarioRepository.findByCorreo("almacen@negociar.com").orElseThrow();
         Existencia existencia = existenciaRepository.findAll().stream()
                 .filter(item -> item.getStockFisico() - item.getStockReservado() >= 2)
@@ -432,6 +433,11 @@ class WebSecurityTest {
         camion.setPlaca("TST-" + sufijo);
         camion.setCapacidadCargaKg(pesoEsperado.max(new BigDecimal("1000.000")));
         camion = camionService.registrar(camion);
+        Camion camionPequeno = new Camion();
+        camionPequeno.setCodigo("SMALL-" + sufijo);
+        camionPequeno.setPlaca("SML-" + sufijo);
+        camionPequeno.setCapacidadCargaKg(pesoEsperado.divide(new BigDecimal("2")));
+        camionPequeno = camionService.registrar(camionPequeno);
 
         SolicitudDistribucion solicitud = solicitudService.registrar(
                 solicitud("Flujo picking despacho"),
@@ -453,7 +459,7 @@ class WebSecurityTest {
                         .session(session)
                         .param("_csrf", csrf)
                         .param("direccionDespacho", "Destino de prueba")
-                        .param("idCamion", camion.getIdCamion().toString()))
+                        .param("idCamionConfirmado", camion.getIdCamion().toString()))
                 .andExpect(status().is3xxRedirection());
 
         mockMvc.perform(post("/pickings/{id}/recoger", picking.getIdPicking())
@@ -533,21 +539,87 @@ class WebSecurityTest {
         mockMvc.perform(get("/pickings").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(picking.getCodigoPicking())))
-                .andExpect(content().string(containsString("LISTO PARA DESPACHO")));
+                .andExpect(content().string(containsString("PENDIENTE DE CAMIÓN")));
         Usuario admin = usuarioRepository.findByCorreo("admin@negociar.com").orElseThrow();
         MockHttpSession sesionAdmin = new MockHttpSession();
         sesionAdmin.setAttribute("usuarioLogueado", admin);
         mockMvc.perform(get("/pickings").session(sesionAdmin))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Asignar despacho")));
-        mockMvc.perform(post("/pickings/{id}/despachar", picking.getIdPicking())
+        Long idPicking = picking.getIdPicking();
+        mockMvc.perform(get("/pickings/{id}", idPicking).session(sesionAdmin))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Asignar camión")))
+                .andExpect(content().string(containsString(camion.getPlaca())))
+                .andExpect(content().string(not(containsString(camionPequeno.getPlaca()))));
+        String csrfAdmin = obtenerTokenCsrf(sesionAdmin);
+        Existencia saldoAntesDeAsignar = existenciaRepository.findById(idExistencia).orElseThrow();
+
+        mockMvc.perform(post("/pickings/{id}/despachar", idPicking)
                         .session(session)
                         .param("_csrf", csrf)
                         .param("direccionDespacho", "Av. Destino de prueba 123")
+                        .param("idCamionConfirmado", camion.getIdCamion().toString()))
+                .andExpect(redirectedUrl("/pickings/" + idPicking))
+                .andExpect(flash().attribute("error", containsString("debe asignar un camión")));
+
+        mockMvc.perform(post("/pickings/{id}/asignar-camion", idPicking)
+                        .session(session)
+                        .param("_csrf", csrf)
                         .param("idCamion", camion.getIdCamion().toString()))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/pickings/{id}/asignar-camion", idPicking)
+                        .session(sesionAdmin)
+                        .param("_csrf", csrfAdmin)
+                        .param("idCamion", camionPequeno.getIdCamion().toString()))
+                .andExpect(redirectedUrl("/pickings/" + idPicking))
+                .andExpect(flash().attribute("error", containsString("supera la capacidad")));
+        assertNull(pickingRepository.findById(idPicking).orElseThrow().getCamion());
+
+        mockMvc.perform(post("/pickings/{id}/asignar-camion", idPicking)
+                        .session(sesionAdmin)
+                        .param("_csrf", csrfAdmin)
+                        .param("idCamion", camion.getIdCamion().toString()))
+                .andExpect(redirectedUrl("/pickings/" + idPicking))
+                .andExpect(flash().attributeExists("exito"));
+        Picking conCamion = pickingRepository.findById(idPicking).orElseThrow();
+        assertEquals(EstadoPicking.COMPLETADO, conCamion.getEstado());
+        assertEquals(camion.getIdCamion(), conCamion.getCamion().getIdCamion());
+        Existencia saldoConCamion = existenciaRepository.findById(idExistencia).orElseThrow();
+        assertEquals(saldoAntesDeAsignar.getStockFisico(), saldoConCamion.getStockFisico());
+        assertEquals(saldoAntesDeAsignar.getStockReservado(), saldoConCamion.getStockReservado());
+
+        mockMvc.perform(get("/pickings/{id}", idPicking).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Camión asignado por el administrador")))
+                .andExpect(content().string(containsString(camion.getPlaca())))
+                .andExpect(content().string(not(containsString("name=\"idCamion\""))));
+        mockMvc.perform(post("/pickings/{id}/despachar", idPicking)
+                        .session(session)
+                        .param("_csrf", csrf)
+                        .param("direccionDespacho", "Av. Destino de prueba 123")
+                        .param("idCamionConfirmado", camionPequeno.getIdCamion().toString()))
+                .andExpect(redirectedUrl("/pickings/" + idPicking))
+                .andExpect(flash().attribute("error", containsString("Revisa el camión asignado")));
+
+        camionService.cambiarEstado(camion.getIdCamion(), false);
+        mockMvc.perform(post("/pickings/{id}/despachar", idPicking)
+                        .session(session)
+                        .param("_csrf", csrf)
+                        .param("direccionDespacho", "Av. Destino de prueba 123")
+                        .param("idCamionConfirmado", camion.getIdCamion().toString()))
+                .andExpect(redirectedUrl("/pickings/" + idPicking))
+                .andExpect(flash().attribute("error", containsString("inactivo")));
+        camionService.cambiarEstado(camion.getIdCamion(), true);
+        mockMvc.perform(post("/pickings/{id}/despachar", idPicking)
+                        .session(session)
+                        .param("_csrf", csrf)
+                        .param("direccionDespacho", "Av. Destino de prueba 123")
+                        .param("idCamionConfirmado", camion.getIdCamion().toString()))
+                .andExpect(redirectedUrl("/pickings#despachos"));
         Picking despachoConfirmado = pickingRepository.findById(picking.getIdPicking()).orElseThrow();
         assertEquals(EstadoPicking.CONFIRMADO, despachoConfirmado.getEstado());
+        assertEquals(camion.getIdCamion(), despachoConfirmado.getCamion().getIdCamion());
         assertEquals(0, despachoConfirmado.getPesoTotalKg().compareTo(pesoEsperado));
         assertEquals("Av. Destino de prueba 123", despachoConfirmado.getDireccionDespacho());
         mockMvc.perform(get("/pickings").session(session))

@@ -14,13 +14,21 @@ Flyway crea `inventario` y aplica V1 a V4. El primer arranque crea roles y las c
 
 | Rol | Operaciones |
 | --- | --- |
-| ADMIN | Catálogos, inventario, recepción/salida, solicitudes, asignación y liberación de picking, ajustes, cuentas, auditoría y reportes; API inventario/distribución con JWT |
-| ALMACENERO | Pickings asignados: consulta, aceptación, recogida, cierre y despacho con camión activo y capacidad suficiente |
+| ADMIN | Catálogos, inventario, recepción/salida, solicitudes, asignación y liberación de picking, asignación de camión para despachos, ajustes, cuentas, auditoría y reportes; API inventario/distribución con JWT |
+| ALMACENERO | Pickings asignados: consulta, aceptación, recogida, cierre y confirmación del despacho con el camión asignado por ADMIN |
 | USUARIO | Inicio y cierre de sesión |
 
 Las altas de cuentas requieren ADMIN. Los formularios web exigen CSRF. `/api/auth/login` emite JWT y `/api/auth/me` devuelve el perfil del propio usuario autenticado.
 
 ## Reglas de operación
+
+### Asignación de camión y despacho
+
+1. El ALMACENERO acepta, recoge y completa su picking. La orden pasa a **Despachos pendientes**.
+2. El ADMIN abre **Asignar camión** en la orden completada. Elige un camión activo con capacidad para el peso de las unidades reservadas. Puede cambiarlo mientras el despacho siga pendiente.
+3. El ALMACENERO asignado abre el detalle, verifica la placa e indica la dirección. En **Confirmar despacho**, el servidor verifica la asignación, el estado y la capacidad antes de descontar el inventario. Si la asignación cambió desde que abrió el formulario, el operador debe revisar la nueva placa y confirmar de nuevo.
+
+La asignación utiliza la columna existente `pickings.id_camion`. Las órdenes completadas sin camión necesitan asignación del ADMIN antes de despacharse. La asignación por sí sola conserva el stock y las reservas.
 
 Las entradas/salidas requieren referencia de hasta 100 caracteres. Repetir tipo, actor y referencia con los mismos datos devuelve el movimiento existente. Reutilizar la referencia con datos diferentes se rechaza. Los documentos históricos sin clave de idempotencia se conservan, sin tratarlos como peticiones nuevas.
 

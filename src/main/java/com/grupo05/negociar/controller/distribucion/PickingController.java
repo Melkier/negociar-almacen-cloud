@@ -91,14 +91,8 @@ public class PickingController {
                 .filter(existencia -> Boolean.TRUE.equals(existencia.getLote().getEstado()))
                 .filter(existencia -> !com.grupo05.negociar.common.config.FechaNegocio.vencido(existencia.getLote().getFechaVencimiento()))
                 .toList());
-        model.addAttribute("camiones", camionService.listarActivos());
         if (picking.getEstado() == EstadoPicking.COMPLETADO) {
-            try {
-                BigDecimal pesoEstimado = pickingService.calcularPesoDespacho(id);
-                model.addAttribute("pesoDespachoEstimado", pesoEstimado);
-            } catch (ReglaNegocioException e) {
-                model.addAttribute("errorPesoDespacho", e.getMessage());
-            }
+            prepararDatosDespacho(model, picking, esAdmin(usuario));
         }
         model.addAttribute("esAdmin", esAdmin(usuario));
         model.addAttribute("esAlmacenero", esAlmacenero(usuario));
@@ -138,10 +132,50 @@ public class PickingController {
         return "redirect:/pickings/" + id;
     }
 
+    private void prepararDatosDespacho(Model model, Picking picking, boolean esAdmin) {
+        try {
+            BigDecimal peso = pickingService.calcularPesoDespacho(picking.getIdPicking());
+            model.addAttribute("pesoDespachoEstimado", peso);
+            if (esAdmin) {
+                model.addAttribute("camionesCompatibles", camionService.listarActivos().stream()
+                        .filter(camion -> camion.getCapacidadCargaKg().compareTo(peso) >= 0)
+                        .toList());
+            }
+
+            var camion = picking.getCamion();
+            if (camion == null) {
+                model.addAttribute("avisoCamion", "Pendiente de asignación de camión por el administrador.");
+            } else if (!Boolean.TRUE.equals(camion.getEstado())) {
+                model.addAttribute("avisoCamion", "El camión asignado está inactivo. Se necesita otra asignación.");
+            } else if (camion.getCapacidadCargaKg().compareTo(peso) < 0) {
+                model.addAttribute("avisoCamion", "El camión asignado no tiene capacidad suficiente. Se necesita otra asignación.");
+            } else {
+                model.addAttribute("despachoHabilitado", true);
+            }
+        } catch (ReglaNegocioException e) {
+            model.addAttribute("errorPesoDespacho", e.getMessage());
+        }
+    }
+
+    @PostMapping("/{id}/asignar-camion")
+    public String asignarCamion(@PathVariable Long id,
+                                @RequestParam(required = false) Long idCamion,
+                                HttpSession session,
+                                RedirectAttributes flash) {
+        exigirAdmin(usuarioActual(session));
+        try {
+            pickingService.asignarCamion(id, idCamion);
+            flash.addFlashAttribute("exito", "Camión asignado al despacho");
+        } catch (ReglaNegocioException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/pickings/" + id;
+    }
+
     @PostMapping("/{id}/despachar")
     public String despachar(@PathVariable Long id,
                             @RequestParam String direccionDespacho,
-                            @RequestParam Long idCamion,
+                            @RequestParam(required = false) Long idCamionConfirmado,
                             HttpSession session,
                             RedirectAttributes flash) {
         Usuario usuario = usuarioActual(session);
@@ -151,12 +185,13 @@ public class PickingController {
                 throw new ReglaNegocioException("Completa el picking antes de confirmar el despacho");
             }
             pickingService.confirmarDespacho(
-                    id, usuario.getIdUsuario(), direccionDespacho, idCamion);
+                    id, usuario.getIdUsuario(), direccionDespacho, idCamionConfirmado);
             flash.addFlashAttribute("exito", "Despacho confirmado");
         } catch (ReglaNegocioException e) {
             flash.addFlashAttribute("error", e.getMessage());
+            return "redirect:/pickings/" + id;
         }
-        return "redirect:/pickings";
+        return "redirect:/pickings#despachos";
     }
 
     @PostMapping("/{id}/completar")

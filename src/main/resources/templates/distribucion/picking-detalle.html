@@ -55,7 +55,7 @@
                                 </button>
                             </form>
 
-                            <button th:if="${esAlmacenero and picking.estado.name() == 'COMPLETADO'}"
+                            <button th:if="${esAlmacenero and despachoHabilitado == true}"
                                     type="button" class="btn btn-sm btn-success fw-bold"
                                     data-bs-toggle="modal" data-bs-target="#modalConfirmarDespacho">
                                     <i class="bi bi-check-circle me-1"></i> Confirmar Despacho
@@ -84,8 +84,8 @@
                                 <label class="small text-muted text-uppercase fw-semibold">Fecha Aceptación</label>
                                 <div class="fw-bold" th:text="${#temporals.format(picking.fechaAceptacion, 'dd/MM/yyyy HH:mm')}">-</div>
                             </div>
-                            <div class="col-md-3" th:if="${picking.fechaConfirmacion != null}">
-                                <label class="small text-muted text-uppercase fw-semibold">Camión</label>
+                            <div class="col-md-3" th:if="${picking.estado.name() == 'COMPLETADO' or picking.fechaConfirmacion != null}">
+                                <label class="small text-muted text-uppercase fw-semibold">Camión asignado</label>
                                 <div class="fw-bold" th:text="${picking.camion != null ? picking.camion.codigo + ' / ' + picking.camion.placa : 'No registrado'}">-</div>
                             </div>
                             <div class="col-md-3" th:if="${picking.fechaConfirmacion != null}">
@@ -99,6 +99,42 @@
                         </div>
                     </div>
                 </div>
+
+                <section class="card mb-4" th:if="${picking.estado.name() == 'COMPLETADO'}">
+                    <div class="card-header">
+                        <h2 class="card-title">Camión para el despacho</h2>
+                    </div>
+                    <div class="card-body">
+                        <p th:if="${pesoDespachoEstimado != null}" class="mb-3">
+                            Peso estimado: <strong th:text="${pesoDespachoEstimado + ' kg'}">0 kg</strong>
+                        </p>
+                        <div th:if="${errorPesoDespacho != null}" class="alert alert-danger" th:text="${errorPesoDespacho}"></div>
+                        <div th:if="${avisoCamion != null}" class="alert alert-warning" th:text="${avisoCamion}"></div>
+                        <th:block th:if="${esAdmin and pesoDespachoEstimado != null}">
+                            <p th:if="${#lists.isEmpty(camionesCompatibles)}" class="mb-0">
+                                No hay camiones activos con capacidad suficiente.
+                                <a th:href="@{/camiones}">Revisar catálogo de camiones</a>
+                            </p>
+                            <form th:unless="${#lists.isEmpty(camionesCompatibles)}"
+                                  th:action="@{/pickings/{id}/asignar-camion(id=${picking.idPicking})}" method="post"
+                                  class="row g-2 align-items-end">
+                                <div class="col-md-8">
+                                    <label class="form-label" for="idCamion">Camión activo</label>
+                                    <select class="form-select" name="idCamion" id="idCamion" required>
+                                        <option value="">Seleccione un camión</option>
+                                        <option th:each="camion : ${camionesCompatibles}" th:value="${camion.idCamion}"
+                                                th:selected="${picking.camion != null and picking.camion.idCamion == camion.idCamion}"
+                                                th:text="${camion.codigo + ' / ' + camion.placa + ' / ' + camion.capacidadCargaKg + ' kg'}">Camión</option>
+                                    </select>
+                                </div>
+                                <div class="col-auto">
+                                    <button type="submit" class="btn btn-primary"
+                                            th:text="${picking.camion == null ? 'Asignar camión' : 'Guardar cambio de camión'}">Asignar camión</button>
+                                </div>
+                            </form>
+                        </th:block>
+                    </div>
+                </section>
 
                 <div class="row g-4">
                     <!-- Artículos a Recoger de la Solicitud -->
@@ -260,7 +296,7 @@
                 </div>
 
                 <div class="modal fade" id="modalConfirmarDespacho" tabindex="-1" aria-hidden="true"
-                     th:if="${esAlmacenero and picking.estado.name() == 'COMPLETADO'}">
+                     th:if="${esAlmacenero and despachoHabilitado == true}">
                     <div class="modal-dialog modal-lg modal-dialog-centered">
                         <div class="modal-content">
                             <form th:action="@{/pickings/{id}/despachar(id=${picking.idPicking})}" method="post">
@@ -269,10 +305,7 @@
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                                 </div>
                                 <div class="modal-body">
-                                    <div class="alert alert-danger" th:if="${errorPesoDespacho != null}" th:text="${errorPesoDespacho}"></div>
-                                    <div class="alert alert-warning" th:if="${#lists.isEmpty(camiones)}">
-                                        No hay camiones activos. Solicita al administrador registrar uno antes de despachar.
-                                    </div>
+                                    <input type="hidden" name="idCamionConfirmado" th:value="${picking.camion.idCamion}">
                                     <div class="row g-3">
                                         <div class="col-12">
                                             <label class="form-label fw-semibold" for="direccionDespacho">Dirección de entrega *</label>
@@ -281,14 +314,9 @@
                                                       th:text="${picking.solicitud.destino}"></textarea>
                                         </div>
                                         <div class="col-md-7">
-                                            <label class="form-label fw-semibold" for="idCamion">Camión *</label>
-                                            <select class="form-select" id="idCamion" name="idCamion" required>
-                                                <option value="">-- Seleccionar camión --</option>
-                                                <option th:each="camion : ${camiones}" th:value="${camion.idCamion}"
-                                                        th:text="${camion.codigo + ' | Placa: ' + camion.placa + ' | Capacidad: ' + camion.capacidadCargaKg + ' kg'}">
-                                                    Camión
-                                                </option>
-                                            </select>
+                                            <label class="form-label fw-semibold">Camión asignado por el administrador</label>
+                                            <div class="form-control bg-light"
+                                                 th:text="${picking.camion.codigo + ' / ' + picking.camion.placa + ' / ' + picking.camion.capacidadCargaKg + ' kg'}">Camión</div>
                                         </div>
                                         <div class="col-md-5">
                                             <label class="form-label fw-semibold">Peso calculado del despacho</label>
@@ -300,8 +328,7 @@
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                                    <button type="submit" class="btn btn-success"
-                                            th:disabled="${#lists.isEmpty(camiones) or errorPesoDespacho != null}">
+                                    <button type="submit" class="btn btn-success">
                                         Confirmar y descontar inventario
                                     </button>
                                 </div>

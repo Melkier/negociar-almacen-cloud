@@ -36,6 +36,25 @@ class ObservacionesDocenteTest {
     @Autowired com.grupo05.negociar.service.distribucion.SolicitudDistribucionService solicitudes;
     @Autowired com.grupo05.negociar.repository.distribucion.SolicitudDistribucionRepository solicitudesRepo;
     @Autowired com.grupo05.negociar.repository.auditoria.AuditoriaEventoRepository auditoria;
+    @Autowired com.grupo05.negociar.service.distribucion.PickingService pickingService;
+
+    @Test
+    void altasSeguidasNoDuplicanCodigosDeSolicitudNiPicking() {
+        Long producto = existencias.findAll().getFirst().getProducto().getIdProducto();
+        var codigosSolicitud = new java.util.HashSet<String>();
+        var codigosPicking = new java.util.HashSet<String>();
+        for (int i = 0; i < 20; i++) {
+            var solicitud = new com.grupo05.negociar.model.entidades.distribucion.SolicitudDistribucion();
+            solicitud.setDestino("Prueba de altas consecutivas");
+            solicitud = solicitudes.registrar(solicitud, java.util.List.of(
+                    new com.grupo05.negociar.service.distribucion.dto.LineaItemSolicitudDTO(producto, 1L, null)));
+            var picking = pickingService.crearPicking(solicitud.getIdSolicitud(), "almacen@negociar.com");
+            assertTrue(codigosSolicitud.add(solicitud.getCodigoSolicitud()));
+            assertTrue(codigosPicking.add(picking.getCodigoPicking()));
+            assertTrue(solicitud.getCodigoSolicitud().length() <= 30);
+            assertTrue(picking.getCodigoPicking().length() <= 30);
+        }
+    }
 
     @Test
     void bloqueoYLiberacionDeLoteConservanAuditoriaEnElMotorReal() {

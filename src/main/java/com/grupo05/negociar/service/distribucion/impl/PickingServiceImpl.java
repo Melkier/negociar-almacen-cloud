@@ -80,7 +80,7 @@ public class PickingServiceImpl implements PickingService {
         }
 
         Picking picking = new Picking();
-        picking.setCodigoPicking("PICK-" + System.currentTimeMillis());
+        picking.setCodigoPicking(com.grupo05.negociar.common.config.CodigoOperacion.nuevo("PICK-"));
         picking.setSolicitud(solicitud);
         picking.setResponsable(responsable);
         picking.setEstado(EstadoPicking.PENDIENTE);
@@ -98,7 +98,7 @@ public class PickingServiceImpl implements PickingService {
         if (responsable == null || responsable.isBlank() || responsable.length() > 150) {
             throw new ReglaNegocioException("Selecciona un almacenero responsable");
         }
-        Picking picking = obtenerPorId(idPicking);
+        Picking picking = obtenerPorIdConBloqueo(idPicking);
         if (picking.getEstado() == EstadoPicking.CONFIRMADO
                 || picking.getEstado() == EstadoPicking.DESPACHADO_PARCIAL
                 || picking.getEstado() == EstadoPicking.CANCELADO) {
@@ -227,7 +227,28 @@ public class PickingServiceImpl implements PickingService {
 
     @Override
     @Transactional
-    public void confirmarDespacho(Long idPicking, Long idUsuario, String direccionDespacho, Long idCamion) {
+    public void asignarCamion(Long idPicking, Long idCamion) {
+        Picking picking = obtenerPorIdConBloqueo(idPicking);
+        if (picking.getEstado() != EstadoPicking.COMPLETADO) {
+            throw new ReglaNegocioException("Solo se puede asignar un camión a un despacho pendiente");
+        }
+        if (idCamion == null) {
+            throw new ReglaNegocioException("Selecciona un camión para el despacho");
+        }
+        Camion camion = obtenerCamionActivo(idCamion);
+        List<DetallePicking> detalles = detallePickingRepository.findByPicking_IdPicking(idPicking);
+        BigDecimal peso = calcularPesoReservado(obtenerReservasActivas(detalles));
+        validarCapacidad(camion, peso);
+
+        picking.setCamion(camion);
+        pickingRepository.save(picking);
+        log.info("picking_camion_asignado idPicking={} idCamion={} pesoEstimadoKg={}",
+                idPicking, camion.getIdCamion(), peso);
+    }
+
+    @Override
+    @Transactional
+    public void confirmarDespacho(Long idPicking, Long idUsuario, String direccionDespacho, Long idCamionConfirmado) {
         Picking picking = obtenerPorIdConBloqueo(idPicking);
         if (picking.getEstado() != EstadoPicking.COMPLETADO) {
             throw new ReglaNegocioException("Solo se pueden despachar órdenes con el picking completado");
@@ -249,26 +270,25 @@ public class PickingServiceImpl implements PickingService {
         if (usuario == null) {
             throw new ReglaNegocioException("No se pudo identificar al almacenero que confirma el despacho");
         }
-        Camion camion = idCamion != null
-                ? camionRepository.findById(idCamion)
-                    .orElseThrow(() -> new ReglaNegocioException("Camión no encontrado"))
-                : null;
-        if (camion == null || !Boolean.TRUE.equals(camion.getEstado())) {
-            throw new ReglaNegocioException("Selecciona un camión activo");
+        if (picking.getResponsable() == null
+                || !picking.getResponsable().equalsIgnoreCase(usuario.getCorreo())) {
+            throw new ReglaNegocioException("La orden ya no está asignada a tu cuenta");
         }
+        if (picking.getCamion() == null) {
+            throw new ReglaNegocioException("El administrador debe asignar un camión antes de confirmar el despacho");
+        }
+        Long idCamionAsignado = picking.getCamion().getIdCamion();
+        if (!idCamionAsignado.equals(idCamionConfirmado)) {
+            throw new ReglaNegocioException("Revisa el camión asignado y vuelve a confirmar el despacho");
+        }
+        Camion camion = obtenerCamionActivo(idCamionAsignado);
 
         List<ReservaInventario> reservasActivas = obtenerReservasActivas(detalles);
-        if (reservasActivas.isEmpty()) {
-            throw new ReglaNegocioException("El picking no tiene reservas activas para despachar");
-        }
         reservasActivas.sort(Comparator
                 .comparing((ReservaInventario reserva) -> reserva.getExistencia().getIdExistencia())
                 .thenComparing(ReservaInventario::getIdReserva));
-        BigDecimal pesoTotal = calcularPesoDespacho(detalles);
-        if (pesoTotal.compareTo(camion.getCapacidadCargaKg()) > 0) {
-            throw new ReglaNegocioException("El peso del despacho (" + pesoTotal
-                    + " kg) supera la capacidad del camión (" + camion.getCapacidadCargaKg() + " kg)");
-        }
+        BigDecimal pesoTotal = calcularPesoReservado(reservasActivas);
+        validarCapacidad(camion, pesoTotal);
         for (ReservaInventario reserva : reservasActivas) {
             Existencia existencia = reserva.getExistencia();
             if (!Boolean.TRUE.equals(existencia.getLote().getEstado())
@@ -328,7 +348,6 @@ public class PickingServiceImpl implements PickingService {
                 : EstadoPicking.DESPACHADO_PARCIAL);
         picking.setFechaConfirmacion(OffsetDateTime.now());
         picking.setDireccionDespacho(direccionDespacho.trim());
-        picking.setCamion(camion);
         picking.setPesoTotalKg(pesoTotal);
         pickingRepository.save(picking);
 
@@ -343,12 +362,30 @@ public class PickingServiceImpl implements PickingService {
     @Transactional(readOnly = true)
     public BigDecimal calcularPesoDespacho(Long idPicking) {
         obtenerPorId(idPicking);
-        return calcularPesoDespacho(detallePickingRepository.findByPicking_IdPicking(idPicking));
+        return calcularPesoReservado(obtenerReservasActivas(
+                detallePickingRepository.findByPicking_IdPicking(idPicking)));
     }
 
-    private BigDecimal calcularPesoDespacho(List<DetallePicking> detalles) {
+    private Camion obtenerCamionActivo(Long idCamion) {
+        return camionRepository.findByIdForDispatch(idCamion)
+                .filter(camion -> Boolean.TRUE.equals(camion.getEstado()))
+                .orElseThrow(() -> new ReglaNegocioException(
+                        "El camión no existe o está inactivo. El administrador debe asignar un camión activo"));
+    }
+
+    private void validarCapacidad(Camion camion, BigDecimal peso) {
+        if (peso.compareTo(camion.getCapacidadCargaKg()) > 0) {
+            throw new ReglaNegocioException("El peso del despacho (" + peso
+                    + " kg) supera la capacidad del camión (" + camion.getCapacidadCargaKg() + " kg)");
+        }
+    }
+
+    private BigDecimal calcularPesoReservado(List<ReservaInventario> reservasActivas) {
+        if (reservasActivas.isEmpty()) {
+            throw new ReglaNegocioException("El picking no tiene reservas activas para despachar");
+        }
         BigDecimal pesoTotal = BigDecimal.ZERO;
-        for (ReservaInventario reserva : obtenerReservasActivas(detalles)) {
+        for (ReservaInventario reserva : reservasActivas) {
             BigDecimal pesoUnitario = reserva.getDetallePicking().getProducto().getPesoUnitarioKg();
             if (pesoUnitario == null || pesoUnitario.compareTo(BigDecimal.ZERO) <= 0) {
                 String producto = reserva.getDetallePicking().getProducto().getNombre();
