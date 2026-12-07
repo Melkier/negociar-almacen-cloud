@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'infra/monitoring-cloud/**'
+      - 'infra/monitoring/**'
       - 'scripts/cloud_database.py'
       - 'scripts/tests/**'
       - '.github/workflows/cloud-tools.yml'
@@ -22,6 +23,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Construir el monitor
         run: docker build -f infra/monitoring-cloud/Dockerfile -t negociar-monitor-test .
+      - name: Validar reglas, umbrales y clasificación de eventos
+        run: >-
+          docker run --rm --entrypoint /usr/local/bin/promtool
+          -v "$PWD:/workspace" negociar-monitor-test
+          test rules /workspace/infra/monitoring/tests/alerts-test.yml
       - name: Comprobar salud, recuperacion y salida ante fallos
         run: python3 -m unittest discover -s scripts/tests -p test_monitor_container.py -v
   recovery:

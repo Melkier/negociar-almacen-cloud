@@ -1,0 +1,36 @@
+rule_files:
+  - ../alert_rules.yml
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="negociar-app",instance="app-prueba"}'
+        values: '0x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: NegociarInstanciaCaida
+        exp_alerts:
+          - exp_labels:
+              job: negociar-app
+              instance: app-prueba
+              severity: critical
+              codigo: MON01
+            exp_annotations:
+              summary: "Instancia NEGOCIAR no responde (app-prueba)"
+              description: "El endpoint /actuator/prometheus de app-prueba dejó de responder durante más de 1 minuto."
+  - interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{status="500"}'
+        values: '0+2x24'
+      - series: 'http_server_requests_seconds_count{status="200"}'
+        values: '0+98x24'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NegociarAltaTasaErrores5xx
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              codigo: MON02
+            exp_annotations:
+              summary: "Tasa de errores HTTP 5xx superior al 1%"
+              description: "La proporción de respuestas 5xx supera el umbral de 1% en los últimos 5 minutos."

@@ -10,7 +10,8 @@ from urllib.request import urlopen
 
 
 def log(event, **fields):
-    print(json.dumps({"event": event, **fields}, ensure_ascii=False), flush=True)
+    severity = fields.pop("severity", "INFO")
+    print(json.dumps({"event": event, "severity": severity, **fields}, ensure_ascii=False), flush=True)
 
 
 def component_health(url, grafana=False):
@@ -101,12 +102,12 @@ def run():
         while not stopped.is_set():
             failed = [(name, child.returncode) for name, child in children if child.poll() is not None]
             if failed:
-                log("componente_detenido", components=failed)
+                log("componente_detenido", severity="CRITICAL", components=failed)
                 return 1
             if all(health().values()):
                 break
             if time.monotonic() >= deadline:
-                log("arranque_sin_disponibilidad")
+                log("arranque_sin_disponibilidad", severity="CRITICAL")
                 return 1
             stopped.wait(1)
         if stopped.is_set():
@@ -117,7 +118,7 @@ def run():
         while not stopped.wait(1):
             failed = [(name, child.returncode) for name, child in children if child.poll() is not None]
             if failed:
-                log("componente_detenido", components=failed)
+                log("componente_detenido", severity="CRITICAL", components=failed)
                 return 1
         return 0
     finally:

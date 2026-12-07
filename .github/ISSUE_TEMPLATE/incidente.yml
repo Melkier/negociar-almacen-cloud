@@ -1,0 +1,34 @@
+name: Incidente del servicio
+description: Registrar, priorizar y verificar un fallo de NEGOCIAR.
+title: "[INC] "
+body:
+  - type: input
+    id: entorno
+    attributes:
+      label: Servicio, entorno y versión
+      description: Indica URL pública y commit. Excluye contraseñas, tokens y datos personales.
+    validations:
+      required: true
+  - type: dropdown
+    id: prioridad
+    attributes:
+      label: Prioridad
+      options:
+        - P1 - Servicio o integridad comprometidos sin alternativa
+        - P2 - Operación importante bloqueada
+        - P3 - Degradación con alternativa disponible
+        - P4 - Presentación sin afectación operativa
+    validations:
+      required: true
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: Síntoma, impacto y reproducción
+      description: Resultado esperado, observado, hora con zona y enlace de evidencia.
+    validations:
+      required: true
+  - type: textarea
+    id: seguimiento
+    attributes:
+      label: Seguimiento y cierre
+      description: Nuevo → En proceso → Resuelto → Cerrado. Registra responsable, diagnóstico, cambio y comprobación. Reabre si la validación falla.

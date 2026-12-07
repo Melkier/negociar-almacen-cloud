@@ -2,6 +2,7 @@ services:
   - type: web
     name: negociar-monitor
     runtime: docker
+    autoDeployTrigger: checksPass
     plan: free
     dockerfilePath: ./infra/monitoring-cloud/Dockerfile
     dockerContext: .

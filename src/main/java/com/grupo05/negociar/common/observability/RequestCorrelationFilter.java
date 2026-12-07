@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.slf4j.event.Level;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -42,14 +43,19 @@ public class RequestCorrelationFilter extends OncePerRequestFilter {
         MDC.put(MDC_TRACE_ID, requestId);
         response.setHeader(HEADER_REQUEST_ID, requestId);
 
+        boolean completed = false;
         try {
             filterChain.doFilter(request, response);
+            completed = true;
         } finally {
             long durationMs = (System.nanoTime() - startNanos) / 1_000_000L;
             String path = request.getRequestURI();
             if (!esRecursoEstatico(path)) {
-                log.info("http_request method={} path={} status={} durationMs={} remoteAddr={} requestId={}",
-                        request.getMethod(), path, response.getStatus(), durationMs,
+                int status = completed ? response.getStatus() : 500;
+                Level level = status >= 500 ? Level.ERROR : status >= 400 ? Level.WARN : Level.INFO;
+                log.atLevel(level).addKeyValue("event.severity", status >= 500 ? "ERROR" : status >= 400 ? "WARNING" : "INFO")
+                        .log("http_request method={} path={} status={} durationMs={} remoteAddr={} requestId={}",
+                        request.getMethod(), path, status, durationMs,
                         request.getRemoteAddr(), requestId);
             }
             MDC.remove(MDC_REQUEST_ID);

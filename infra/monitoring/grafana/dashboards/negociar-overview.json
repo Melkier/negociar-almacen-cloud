@@ -21,7 +21,7 @@
       "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
       "id": 1,
       "targets": [{ "expr": "sum(up{job=\"negociar-app\"})", "legendFormat": "Replicas activas" }],
-      "title": "Réplicas Activas (app1 / app2)",
+      "title": "Instancias de aplicación disponibles",
       "type": "stat"
     },
     {
@@ -38,6 +38,7 @@
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
       "id": 3,
       "targets": [{ "expr": "(sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 0.001)", "legendFormat": "5xx" }],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"value": null, "color": "green"}, {"value": 0.01, "color": "orange"}, {"value": 0.05, "color": "red"}]}}},
       "title": "Tasa Errores 5xx",
       "type": "stat"
     },
@@ -47,6 +48,7 @@
       "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
       "id": 4,
       "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le))", "legendFormat": "p95" }],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"value": null, "color": "green"}, {"value": 0.5, "color": "orange"}]}}},
       "title": "Latencia HTTP p95",
       "type": "stat"
     },
@@ -56,6 +58,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
       "id": 5,
       "targets": [{ "expr": "sum by (instance) (jvm_memory_used_bytes{area=\"heap\"}) / sum by (instance) (jvm_memory_max_bytes{area=\"heap\"})", "legendFormat": "{{instance}}" }],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"value": null, "color": "green"}, {"value": 0.8, "color": "orange"}]}}},
       "title": "Uso Heap JVM por Réplica",
       "type": "timeseries"
     },
@@ -75,7 +78,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
       "id": 7,
       "targets": [{ "expr": "sum by (outcome) (negociar_auth_login_total)", "legendFormat": "{{outcome}}" }],
-      "title": "Autenticaciones JWT (/api/auth/login)",
+      "title": "Autenticaciones web y API",
       "type": "timeseries"
     },
     {
@@ -89,6 +92,42 @@
       ],
       "title": "Operaciones de Almacén y Distribución",
       "type": "timeseries"
+    },
+    {
+      "id": 9,
+      "title": "Alertas pendientes o activas",
+      "description": "Prometheus: pending espera el tiempo de la regla; firing indica alerta activa. Sin series significa que no hay alertas pendientes/activas; compruebe también las instancias disponibles. INFO: operación normal; WARNING: degradación; ERROR: errores del servicio; CRITICAL: indisponibilidad.",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ALERTS{codigo=~\"MON0[1-7]\"}",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Sin alertas activas"
+        },
+        "overrides": []
+      }
     }
   ],
   "refresh": "15s",

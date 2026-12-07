@@ -9,6 +9,7 @@ services:
   - type: web
     name: negociar-web
     runtime: docker
+    autoDeployTrigger: checksPass
     plan: free
     healthCheckPath: /actuator/health
     envVars:
