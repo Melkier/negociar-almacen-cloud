@@ -94,7 +94,8 @@ Configura estas variables y secretos en el repositorio:
 | Variable | `MONITOR_HEALTH_URL` | URL completa del estado del monitoreo, por ejemplo `https://negociar-monitor.onrender.com/healthz` |
 | Secreto | `CLOUD_DB_EXTERNAL_URL` | URI externa de PostgreSQL para el respaldo en la nube |
 | Secreto | `BACKUP_ENCRYPTION_PASSPHRASE` | Frase aleatoria (>=32 caracteres) para cifrar con GPG AES-256 los respaldos cloud |
-| Secreto opcional | `RENDER_DEPLOY_HOOK_URL` | Webhook de despliegue de Render |
+| Secreto | `RENDER_DEPLOY_HOOK_URL` | Hook privado de la aplicación Render |
+| Secreto | `RENDER_MONITOR_DEPLOY_HOOK_URL` | Hook privado del monitor en la segunda cuenta |
 
 `keepalive.yml` consulta los endpoints cada diez minutos cuando las variables están definidas. Las ejecuciones programadas dependen de GitHub Actions; no garantizan disponibilidad continua.
 
@@ -109,7 +110,7 @@ El monitor cloud comprueba Grafana y Prometheus en cada solicitud a `/healthz`, 
 
 ### Compilación, pruebas y publicación
 
-`.github/workflows/verify.yml` ejecuta pruebas automatizadas sobre H2 y PostgreSQL 17 desde base vacía (Flyway V1–V4), validación de `docker compose config -q`, detección de secretos (Gitleaks), revisión de dependencias en PR y el job `docker-cd` que construye y publica la imagen en `ghcr.io` al hacer `push` en `main` (más webhook opcional `RENDER_DEPLOY_HOOK_URL`). La suite automatizada verifica seguridad, observabilidad, inventario, distribución, CSV, ajustes e idempotencia sobre datos sintéticos; la validación de contenedores en ejecución y métricas de producción requiere levantar el stack Docker/PostgreSQL en un host con Docker Engine.
+`.github/workflows/verify.yml` ejecuta pruebas automatizadas sobre H2 y PostgreSQL 17 desde base vacía (Flyway V1–V4), validación de `docker compose config -q`, detección de secretos (Gitleaks), revisión de dependencias en PR y el job `docker-cd` que construye y publica la imagen en `ghcr.io` al hacer `push` en `main` y despliega ambos servicios con sus hooks privados. La suite automatizada verifica seguridad, observabilidad, inventario, distribución, CSV, ajustes e idempotencia sobre datos sintéticos; la validación de contenedores en ejecución y métricas de producción requiere levantar el stack Docker/PostgreSQL en un host con Docker Engine.
 
 
 ## Evidencias de la revisión del 7 de diciembre
@@ -123,3 +124,5 @@ El dashboard muestra **instancias disponibles**, no dos réplicas supuestas. Inc
 Los logs HTTP incorporan `event.severity`, `requestId` y `traceId`. Los errores que salen del filtro se registran como HTTP 500, incluso antes de que el contenedor construya la respuesta de error. La plantilla de incidentes de GitHub requiere entorno, versión, prioridad, reproducción y evidencia de cierre; no contiene credenciales.
 
 La topología cloud actual de los manifiestos sigue siendo una aplicación, una base y un monitor separado. El plan Free no permite escalar un servicio a varias instancias. Los respaldos cifrados en Actions y su restauración aislada están implementados; no se presentan como una réplica activa, un sitio alterno productivo ni una estrategia 3-2-1 completa. Para acreditar esos puntos deben existir recursos independientes y una conmutación comprobada. Las dos cuentas, por sí solas, no aportan redundancia de aplicación o datos. El tiempo de importación SQL de los reportes no equivale al RTO integral desde la interrupción hasta la aceptación funcional.
+
+El job `docker-cd` depende de las pruebas Java, el detector de secretos y el workflow reutilizable del monitor/recuperación. Tras solicitar los dos despliegues, `verify_cloud_release.py` espera hasta quince minutos a que `/actuator/info` y `/healthz` acrediten el mismo commit de CI y ambos servicios estén saludables. Un despliegue solicitado pero no publicado deja el pipeline en error.

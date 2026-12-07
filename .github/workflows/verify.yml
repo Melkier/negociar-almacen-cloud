@@ -53,6 +53,9 @@ jobs:
             target/negociar-0.0.1-SNAPSHOT.jar
             target/SHA256SUMS
 
+  cloud-tools:
+    uses: ./.github/workflows/cloud-tools.yml
+
   secrets:
     runs-on: ubuntu-latest
     steps:
@@ -77,7 +80,7 @@ jobs:
 
   docker-cd:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [verify, secrets]
+    needs: [verify, secrets, cloud-tools]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -103,12 +106,22 @@ jobs:
             ${{ steps.meta.outputs.image }}:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Disparar despliegue automatizado opcional (Render Deploy Hook)
+      - name: Desplegar aplicación y monitor en sus cuentas Render
         env:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          MONITOR_DEPLOY_HOOK: ${{ secrets.RENDER_MONITOR_DEPLOY_HOOK_URL }}
         run: |
-          if [ -n "${DEPLOY_HOOK:-}" ]; then
-            curl -fsS -X POST "$DEPLOY_HOOK"
-          else
-            echo "Sin RENDER_DEPLOY_HOOK_URL configurado; despliegue continuo enlazado por Render."
-          fi
+          set -euo pipefail
+          [ -n "${DEPLOY_HOOK:-}" ] && [ -n "${MONITOR_DEPLOY_HOOK:-}" ] || {
+            echo "Faltan los hooks privados de despliegue de las dos cuentas Render." >&2
+            exit 1
+          }
+          curl -fsS -X POST "$DEPLOY_HOOK" --output /dev/null
+          curl -fsS -X POST "$MONITOR_DEPLOY_HOOK" --output /dev/null
+
+      - name: Comprobar la versión publicada y la salud en las dos nubes
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+          CLOUD_HEALTH_URL: ${{ vars.CLOUD_HEALTH_URL }}
+          MONITOR_HEALTH_URL: ${{ vars.MONITOR_HEALTH_URL }}
+        run: python3 scripts/verify_cloud_release.py

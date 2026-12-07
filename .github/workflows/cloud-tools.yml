@@ -1,16 +1,7 @@
 name: Verificar monitor y recuperacion cloud
 
 on:
-  push:
-    paths:
-      - 'infra/monitoring-cloud/**'
-      - 'infra/monitoring/**'
-      - 'scripts/cloud_database.py'
-      - 'scripts/tests/**'
-      - '.github/workflows/cloud-tools.yml'
-      - '.github/workflows/backup-cloud.yml'
-      - '.github/workflows/restore-cloud.yml'
-  pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -21,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verificar que el control de despliegue rechace versiones anteriores
+        run: python3 -m unittest discover -s scripts/tests -p test_cloud_release.py -v
       - name: Construir el monitor
         run: docker build -f infra/monitoring-cloud/Dockerfile -t negociar-monitor-test .
       - name: Validar reglas, umbrales y clasificación de eventos
