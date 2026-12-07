@@ -2,7 +2,7 @@ name: Backup y Verificacion DRP Nube NEGOCIAR
 
 on:
   schedule:
-    - cron: '0 4 * * *'
+    - cron: '0 4,16 * * *'
   workflow_dispatch:
 
 defaults:
@@ -77,6 +77,7 @@ jobs:
             echo "tamano_bytes=${SIZE_BYTES}"
             echo "sha256=${SHA_VAL}"
             echo "rto_segundos=${ELAPSED}"
+            echo "alcance_medicion=restauracion_SQL_y_validacion_aislada_no_RTO_integral"
             echo "saldos_invalidos=${INVALIDOS}"
             echo "$COUNTS"
           } | tee backups/restore-report.txt

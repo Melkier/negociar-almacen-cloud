@@ -1,0 +1,11 @@
+﻿Referencia,Criterio,Implementacion o prueba,Evidencia,Estado
+CP02,Recepcion transaccional e idempotente,WebSecurityTest; ObservacionesDocenteTest,Nube: entrada 10; reintento conserva 10,Verificado
+CP03,Salida FEFO,WebSecurityTest,Nube: salida 2; fisico de 10 a 8,Verificado
+CP04,Permisos y contrasenas,WebSecurityTest; SessionSecurityTest; BCryptPasswordEncoder(12),Nube: ALMACENERO recibe 403 en usuarios; login ADMIN y ALMACENERO correctos,Verificado
+CP07,Solicitud duplicada sin cabecera huerfana,ObservacionesDocenteTest.solicitudDuplicadaRevierteCabecera,CI 64 pruebas H2 y 64 PostgreSQL,Verificado en CI
+CP08-CP10,"Vista picking, reserva y despacho",WebSecurityTest.warehouseCompletesPickingAndDispatchesWithTruckAssignedByAdmin,Nube: fisico 8 reservado 3; asignar camion conserva saldos; despacho deja 5 y 0; reintento no descuenta,Verificado
+CP11,Ajuste con aprobador distinto,ObservacionesDocenteTest; WebSecurityTest,Nube: mismo ADMIN rechazado; segundo ADMIN ajusta de 5 a 6; cierre de prueba en 0,Verificado
+SC06,Persistencia PostgreSQL,application.properties; Flyway; Render; backup-cloud,Datos existentes conservados al publicar el commit 6d5fe94; respaldos restaurados en PostgreSQL aislado,Verificado
+INC-AUD-20261207-01,Codigos duplicados por milisegundo,CodigoOperacion; ObservacionesDocenteTest.altasSeguidasNoDuplicanCodigosDeSolicitudNiPicking,Detectado por error de unicidad en H2; corregido en a974cd1; regresion completa aprobada,Resuelto
+INC-AUD-20261207-02,Servicios Render sin actualizar,verify.yml; hooks privados; verify_cloud_release.py,CI 47899491217 confirma commit 6d5fe94 en ambos servicios saludables,Resuelto
+HA,Redundancia cloud y 3-2-1,render.yaml; planes Free; OPERACION_Y_DESPLIEGUE.md,Una aplicacion y una base; no hay replica cloud ni otra copia persistente independiente acreditada,Pendiente de decision de recursos

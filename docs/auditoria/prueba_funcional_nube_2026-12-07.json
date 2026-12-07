@@ -1,0 +1,67 @@
+{
+  "version": "6d5fe945afe6bdcd8e22d0481ac540c076dc5fcd",
+  "pasos": [
+    {
+      "paso": "Version e inicio de sesión ADMIN",
+      "commit": "6d5fe945afe6bdcd8e22d0481ac540c076dc5fcd"
+    },
+    {
+      "paso": "Los módulos responden autenticados",
+      "pantallas": 16
+    },
+    {
+      "paso": "Catálogos creados y asociación producto-proveedor comprobada"
+    },
+    {
+      "paso": "Recepción e idempotencia",
+      "fisico": 10,
+      "reservado": 0
+    },
+    {
+      "paso": "Salida FEFO",
+      "fisico": 8,
+      "reservado": 0
+    },
+    {
+      "paso": "Solicitud, reserva, cierre, asignación ADMIN y despacho ALMACENERO",
+      "fisico": 5,
+      "reservado": 0,
+      "doble_descuento": false
+    },
+    {
+      "paso": "Cuenta temporal identificada para verificar el segundo aprobador",
+      "usuario_temporal": 3
+    },
+    {
+      "paso": "Ajuste exige un segundo administrador y se aplica correctamente",
+      "fisico": 6,
+      "reservado": 0
+    },
+    {
+      "paso": "Exportaciones CSV y consulta de auditoría comprobadas"
+    },
+    {
+      "paso": "Cierre de los datos de prueba",
+      "fisico": 0,
+      "reservado": 0,
+      "cuenta_temporal_desactivada": true,
+      "nota": "Se conserva el historial identificable; no se modificaron existencias anteriores."
+    },
+    {
+      "paso": "Prueba funcional en nube aprobada"
+    }
+  ],
+  "registros_prueba": {
+    "categoria": 6,
+    "producto": 9,
+    "proveedor": 5,
+    "ubicacion": 5,
+    "camion": 2,
+    "marcador": "QA-1207141803",
+    "existencia": 10,
+    "solicitud": 9,
+    "picking": 5,
+    "usuario_temporal": 3
+  },
+  "resultado": "APROBADO"
+}
