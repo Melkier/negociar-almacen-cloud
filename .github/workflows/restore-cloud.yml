@@ -15,6 +15,7 @@ permissions:
 jobs:
   restore:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17-alpine
@@ -37,17 +38,23 @@ jobs:
           pattern: negociar-cloud-backup-*
           merge-multiple: true
           path: respaldo
-      - name: Recuperar el artefacto cifrado y comprobar la base
+      - name: Preparar imagen de aplicación para el ensayo
+        run: docker build -t negociar-recovery-test .
+      - name: Recuperar respaldo y aceptar el servicio completo
         env:
           BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
           RESTORE_DATABASE_URL: postgresql://postgres:recovery-isolated-check@127.0.0.1:5432/negociar_recovery
           PGSSLMODE: disable
+          RECOVERY_ADMIN_EMAIL: admin@negociar.com
+          RECOVERY_ADMIN_PASSWORD: ${{ secrets.RECOVERY_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
           mapfile -t files < <(find respaldo -maxdepth 1 -name '*.sql.gz.gpg' -type f)
           [ "${#files[@]}" -eq 1 ] || { echo "Se esperaba un único respaldo cloud" >&2; exit 1; }
-          python3 scripts/cloud_database.py restore "${files[0]}" | tee recuperacion.json
+          [ -n "$RECOVERY_ADMIN_PASSWORD" ] || { echo "Falta RECOVERY_ADMIN_PASSWORD" >&2; exit 1; }
+          python3 scripts/check_continuity.py recovery --artifact "${files[0]}" --output recuperacion.json
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: resultado-recuperacion-${{ github.run_number }}
           path: recuperacion.json

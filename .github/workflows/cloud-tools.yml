@@ -8,6 +8,21 @@ permissions:
   contents: read
 
 jobs:
+  failover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar que salud sin conmutación no se acepte como éxito
+        run: python3 -m unittest discover -s scripts/tests -p test_continuity.py -v
+      - name: Detener una instancia y comprobar el servicio en la otra
+        run: python3 scripts/check_continuity.py failover --output conmutacion.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencia-conmutacion-${{ github.run_id }}
+          path: conmutacion.json
+          retention-days: 30
   monitor:
     runs-on: ubuntu-latest
     steps:
